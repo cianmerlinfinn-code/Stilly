@@ -1,0 +1,46 @@
+name: Galway flood watch
+on:
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test alert to the phone
+        type: boolean
+        default: true
+permissions:
+  contents: write   # saves the last check on the flood-state branch
+  actions: write    # keeps the schedule alive; GitHub stops it after 60 quiet days
+concurrency:
+  group: galway-flood-watch
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      PAGE_URL: https://cianmerlinfinn-code.github.io/Stilly/galway/
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Send test alert
+        if: inputs.test
+        run: node galway/watch.js . --test
+      - name: Get last state
+        run: |
+          mkdir -p state
+          git fetch --depth 1 origin flood-state && git show FETCH_HEAD:status.json > state/status.json || echo '{}' > state/status.json
+      - name: Check tide, wind and surge
+        run: node galway/watch.js state
+      - name: Save state
+        if: always()
+        run: |
+          cd state && git init -q -b flood-state
+          git config user.name 'flood-watch' && git config user.email 'flood-watch@users.noreply.github.com'
+          git add status.json && git commit -qm 'Latest flood check'
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" flood-state
+      - name: Keep the schedule alive
+        if: always()
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/galway-flood-watch.yml/enable"
