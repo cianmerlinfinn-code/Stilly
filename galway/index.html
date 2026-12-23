@@ -72,6 +72,7 @@ details p+p,details ul{margin-top:10px}
 #met .top{display:flex;justify-content:space-between;align-items:center;gap:12px}#met h3{font-size:18px;margin:22px 0 4px}#met h3+p{margin-top:0}
 #met .w{background:var(--panel);border-left:8px solid var(--lv,var(--line));padding:12px 14px;margin-top:10px}#met .w b{display:block}
 #met a.link{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:8px 2px;border-top:1px solid var(--line);font-weight:600;text-decoration:none}
+#skyMap iframe{display:block;width:100%;height:min(70vh,480px);border:1px solid var(--line);border-radius:3px;margin:12px 0;background:var(--bg)}
 </style>
 </head>
 <body>
@@ -89,6 +90,8 @@ details p+p,details ul{margin-top:10px}
 <section class="panel"><details id="more"><summary>The signs we watch</summary><p class="soft" id="mixTitle"></p><ul class="checks" id="checks"></ul>
 <h2 style="margin-top:22px">Water height, next 2 days</h2><p class="key soft"><span><i></i>Expected water</span><span><i class="t"></i>Normal tide</span></p><div id="plot"></div></details></section>
 </div>
+<section class="panel"><details id="sky"><summary>Live wind map</summary><p class="soft">Watch the gusts coming in from the Atlantic. The pin is Oranmore.</p>
+<div id="skyMap"></div><p class="soft"><a id="skyLink" target="_blank" rel="noopener" href="https://www.ventusky.com/?p=53.2;-9.5;7&amp;l=gust">Open the full map on Ventusky</a> for waves and rain, or if nothing shows here. This map is for looking only. The app’s warnings do not use it.</p></details></section>
 <section class="panel" id="feeds" hidden></section>
 <section class="panel"><h2>See it on past storms</h2><p class="soft">What the app would have said 12 hours before, using the wind and tide measured at the time.</p><div class="row" id="storms"></div></section>
 <section class="panel"><details><summary>How it works, and what it can miss</summary>
@@ -101,6 +104,11 @@ details p+p,details ul{margin-top:10px}
 <p class="soft">Data: Marine Institute (CC BY 4.0), Open-Meteo, Met Éireann, OPW. Lettering: Almendra (OFL).</p>
 </details></section>
 </main>
+<script>
+// The map is fetched only once someone opens the panel.
+document.getElementById('sky').addEventListener('toggle', e => { const box = document.getElementById('skyMap'); if (!e.target.open || box.firstChild) return;
+  const f = document.createElement('iframe'); f.title = 'Wind gust map from Ventusky'; f.src = 'https://embed.ventusky.com/?p=53.2;-9.5;7&l=gust&pin=53.27;-8.93;dot;Oranmore'; box.append(f); });
+</script>
 <dialog id="met" aria-label="Met Éireann"><p>Getting the latest from Met Éireann…</p></dialog>
 <script type="module">
 import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=11';
