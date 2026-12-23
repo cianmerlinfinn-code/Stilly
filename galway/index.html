@@ -8,26 +8,38 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<meta name="theme-color" content="#e9f0ef" media="(prefers-color-scheme:light)">
-<meta name="theme-color" content="#0b171c" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#dcdbd4" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#14181b" media="(prefers-color-scheme:dark)">
 <style>
+@font-face{font-family:Norman;src:url(heading.woff2) format('woff2');font-display:swap;font-weight:700}
 :root{color-scheme:light dark;
---bg:light-dark(#e9f0ef,#0b171c);--panel:light-dark(#fbfdfc,#13242b);--ink:light-dark(#10242b,#e8f1f0);--soft:light-dark(#4d636a,#9db3b8);--line:light-dark(#cbd9d8,#274049);
+--bg:light-dark(#dcdbd4,#14181b);--panel:light-dark(#f3f1ea,#20262a);--ink:light-dark(#20262a,#eeebe1);--soft:light-dark(#565c5e,#aeb3b1);--line:light-dark(#bdbbb1,#3b4448);
 --water:light-dark(#257de0,#338ced);--tide:light-dark(#77888d,#7f9499);
 --ok:light-dark(#0d6b4a,#5fd0a0);--watch:light-dark(#7a5a00,#f0c648);--prepare:light-dark(#a24300,#ff9d57);--flood:light-dark(#b3151f,#ff7a7a);--state:var(--soft)}
 [data-status=ok]{--state:var(--ok)}[data-status=watch]{--state:var(--watch)}[data-status=prepare]{--state:var(--prepare)}[data-status=flood]{--state:var(--flood)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:920px;margin:auto;padding:max(18px,env(safe-area-inset-top)) 16px 40px;display:grid;gap:18px}
-h1,h2,p{margin:0}h1{font-size:17px;font-weight:650}h2{font-size:20px;line-height:1.25}
+h1,h2,p{margin:0}h1,h2,.verdict,summary{font-family:Norman,Georgia,serif;font-weight:700}h1{font-size:23px}h2,summary{font-size:24px}h2{line-height:1.3}
 header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline}
 .soft{color:var(--soft);font-size:15px}
-.panel{background:var(--panel);border-radius:14px;padding:18px}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:20px;border-top:8px solid var(--state)}
-.verdict{font-size:clamp(34px,8vw,58px);line-height:1.04;font-weight:750;letter-spacing:-.02em;color:var(--state);text-wrap:balance;margin:2px 0 12px}
-.say{font-size:19px;max-width:34ch}
-.todo{margin-top:14px;padding-left:12px;border-left:4px solid var(--state);font-weight:600;max-width:40ch}
-#staff{width:100%;height:auto;display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:18px}
+/* battlements along the top of the main panel */
+.hero{padding:0;overflow:hidden;border:0;margin-top:14px;position:relative;overflow:visible}
+.hero::before{content:"";position:absolute;left:0;right:0;top:-14px;height:15px;background:repeating-linear-gradient(90deg,var(--panel) 0 26px,transparent 26px 44px)}
+.words{padding:16px 18px 18px}
+.verdict{font-size:clamp(44px,11vw,76px);line-height:1;color:var(--state);text-wrap:balance;margin:4px 0 8px}
+.by{font-size:21px;font-weight:700;margin-bottom:8px}
+.say{font-size:18px;max-width:54ch}
+#scene{display:block;width:100%;height:clamp(330px,58vw,510px);border-radius:0 0 3px 3px}
+/* Norman zigzag moulding */
+.zig{height:12px;background:linear-gradient(135deg,var(--state) 25%,transparent 25.5%) 0 0/16px 16px repeat-x,linear-gradient(225deg,var(--state) 25%,transparent 25.5%) 0 0/16px 16px repeat-x}
+.swell{animation:swell 7s ease-in-out infinite alternate}@keyframes swell{from{transform:translateX(-24px)}to{transform:translateX(24px)}}
+@media(prefers-reduced-motion:reduce){.swell{animation:none}}
+.plan{list-style:none;margin:12px 0 0;padding:0;counter-reset:n}
+.plan label{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;min-height:56px;padding:8px 0;border-top:1px solid var(--line);font-size:18px;cursor:pointer}
+.plan input{width:28px;height:28px;accent-color:var(--ok);margin:0}.plan input:checked+span{text-decoration:line-through;color:var(--soft)}
+textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:inherit;margin-top:10px}
 .checks{list-style:none;margin:12px 0 0;padding:0}
 .checks li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:baseline}
 .checks b{font-weight:600}.checks .v{font-variant-numeric:tabular-nums;text-align:right}
@@ -39,42 +51,40 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;al
 th{font-weight:500;color:var(--soft);font-size:14px;text-align:left}th,td{padding:9px 8px 9px 0;border-top:1px solid var(--line);white-space:nowrap}thead th{border:0}
 .tag{color:var(--state);font-weight:650}
 .warn{border-left:6px solid var(--watch)}
-button{font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button{font:inherit;font-size:16px;font-weight:600;min-height:48px;padding:10px 18px 8px;border-radius:22px 22px 3px 3px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--water);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}a{color:inherit}
-summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 details p+p,details ul{margin-top:10px}
 #body{display:grid;gap:18px}
 [hidden]{display:none!important}
-@media(max-width:560px){.hero{grid-template-columns:minmax(0,1fr) 146px;gap:10px}.panel{padding:16px 14px}.say{font-size:17px}}
 </style>
 </head>
 <body>
 <main>
 <header><h1>Oranmore Flood Watch</h1><p class="soft" id="fresh" role="status">Getting the latest…</p></header>
 <section class="panel warn" id="replay" hidden></section>
-<section class="panel hero" id="hero">
-  <div><p class="soft" id="when"></p><p class="verdict" id="verdict">Checking the sea…</p><p class="say" id="say"></p><p class="todo" id="todo" hidden></p></div>
-  <svg id="staff" viewBox="0 0 162 330" role="img" aria-label="Water height at Oranmore Bridge"></svg>
-</section>
+<section class="panel hero" id="hero"><div class="words"><p class="soft" id="when"></p><p class="verdict" id="verdict">Checking the sea…</p><p class="by" id="by" hidden></p><p class="say" id="say"></p><div class="row" id="tell" hidden><button id="share">Warn the neighbours</button></div></div>
+<div class="zig"></div><svg id="scene" viewBox="0 0 800 460" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A Norman castle on the shore"></svg></section>
+<section class="panel" id="plan"></section>
 <div id="body" hidden>
 <section class="panel" id="official" hidden></section>
-<section class="panel"><h2 id="mixTitle">What it takes to flood us</h2><ul class="checks" id="checks"></ul></section>
-<section class="panel"><h2 id="chartTitle">Water height, next 2 days</h2>
-  <p class="key soft"><span><i></i>Expected water</span><span><i class="t"></i>Normal tide</span></p>
-  <div id="plot"></div></section>
-<section class="panel"><h2>High tides ahead</h2><div class="scroll"><table><thead><tr><th>When</th><th>Risk</th><th>Height</th><th>Gusts, km/h</th></tr></thead><tbody id="tides"></tbody></table></div></section>
+<section class="panel"><h2>High tides ahead</h2><div class="scroll"><table><thead><tr><th>When</th><th>Barriers</th><th>Height</th><th>Gusts, km/h</th></tr></thead><tbody id="tides"></tbody></table></div></section>
+<section class="panel"><details id="more"><summary>The signs we watch</summary><p class="soft" id="mixTitle"></p><ul class="checks" id="checks"></ul>
+<h2 style="margin-top:22px">Water height, next 2 days</h2><p class="key soft"><span><i></i>Expected water</span><span><i class="t"></i>Normal tide</span></p><div id="plot"></div></details></section>
 </div>
-<section class="panel"><h2>See it on the storms we had</h2><p class="soft">What this app would have said 12 hours before each one, using the wind and tide measured at the time.</p><div class="row" id="storms"></div></section>
+<section class="panel"><h2>See it on past storms</h2><p class="soft">What the app would have said 12 hours before, using the wind and tide measured at the time.</p><div class="row" id="storms"></div></section>
 <section class="panel"><details><summary>How it works, and what it can miss</summary>
 <p>A strong storm alone does not flood Oranmore. The sea has to be pushed up at the same time as a high tide. Éowyn was a far bigger storm than Debi and pushed the sea up further, but it came at low water.</p>
-<p>The app adds the Marine Institute tide and surge forecasts to its own estimate from wind and air pressure, uses whichever is higher, and corrects itself with the live gauge at Galway Port. It also looks for the pattern behind Debi and Eleanor: a fast front that swings the wind round to the west close to high tide.</p>
-<p>It covers flooding from the sea only, not rivers, drains or heavy rain. Heights are for Oranmore Bridge; your own door may flood sooner or later. Forecasts can be wrong, so always follow Met Éireann, the council and the emergency services. In danger, call 112.</p>
-<p class="soft">Data: Marine Institute (CC BY 4.0), Open-Meteo, Met Éireann, OPW.</p>
+<p><b>Sudden wave (meteotsunami).</b> When a sharp front races in from the Atlantic, the air pressure jumps and the wind swings west. If the front moves at about the speed a long wave travels in that depth of water, it keeps feeding the wave, which then grows again as the bay narrows and gets shallow. In Debi and Eleanor the sea rose about a metre within the hour and then dropped away, which fits.</p>
+<p>The app looks for that kind of front in the forecast, usually a day or more ahead. It also watches the live gauge on Inis Mór, at the mouth of the bay. In both storms the sea jumped there 50 to 60 minutes before the peak in Galway. That is a last-minute check: allow for only about half an hour, or no warning at all.</p>
+<p>It will sometimes say to put up the barriers when nothing comes. In about 21 months of past weather that happened 3 times, against one real flood.</p>
+<p>It covers flooding from the sea only, not rivers, drains or heavy rain. Forecasts can be wrong, so always follow Met Éireann, the council and the emergency services. In danger, call 112.</p>
+<p class="soft">Data: Marine Institute (CC BY 4.0), Open-Meteo, Met Éireann, OPW. Lettering: Almendra (OFL).</p>
 </details></section>
 </main>
 <script type="module">
-import { assess, compare, compass, clock, day, m, onshore, MARKS, LIMITS } from './core.js';
+import { assess, compare, compass, clock, day, deadline, m, onshore, MARKS, LIMITS, JUMP } from './core.js';
 import { load } from './sources.js';
 const $ = id => document.getElementById(id), H = 3600;
 const STATUS_URL = 'https://raw.githubusercontent.com/cianmerlinfinn-code/Stilly/flood-state/status.json';
@@ -84,9 +94,8 @@ const STORMS = {
   feb2014: ['February 2014', '1 February 2014', 3.66, 'One of the highest tides on record at Oranmore.'],
   eowyn: ['Éowyn', '24 January 2025', null, 'A record storm, but the sea did not flood us because it came at low water.'],
 };
-const WORD = { ok: 'No flood expected', watch: 'Keep an eye on it', prepare: 'Get ready', flood: 'Flood likely' };
-const SHORT = { ok: '✓ Fine', watch: '● Watch', prepare: '▲ Get ready', flood: '■ Flood likely' };
-const TODO = { prepare: 'Move cars and valuables. Have barriers or sandbags ready.', flood: 'Barriers up, move cars, get to higher ground. Stay away from the shore. Emergency: 112.' };
+const WORD = { ok: 'No barriers needed', watch: 'Keep an eye on it', prepare: 'Clear up outside', flood: 'Put up the barriers' };
+const SHORT = { ok: '✓ No', watch: '● Watch', prepare: '▲ Ready', flood: '■ UP' };
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const svg = (tag, attrs, text) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; };
 
@@ -95,26 +104,59 @@ function relDay(t, now, mid) {
   return key(t) === key(now) ? (mid ? 'today' : 'Today') : key(t) === key(now + 24 * H) ? (mid ? 'tomorrow' : 'Tomorrow') : day(t);
 }
 
-function staff(x) {
-  const s = $('staff'), y = v => 318 - v * 70; s.replaceChildren();
-  s.append(svg('rect', { x: 0, y: 2, width: 60, height: 316, rx: 8, fill: 'var(--bg)' }));
-  const top = y(Math.min(4.45, Math.max(0, x.peak)));
-  s.append(svg('rect', { x: 0, y: top, width: 60, height: 318 - top, rx: 4, fill: 'var(--water)', opacity: .85 }));
-  if (x.rank && x.ifLate > x.peak + .1) { const w = y(Math.min(4.45, x.ifLate)); s.append(svg('rect', { x: 1, y: w, width: 58, height: top - w, fill: 'var(--water)', opacity: .28 })); }
-  for (let v = 0; v <= 4.4; v += .5) s.append(svg('line', { x1: 0, x2: v % 1 ? 12 : 22, y1: y(v), y2: y(v), stroke: 'var(--ink)', 'stroke-width': 2 }));
-  for (const [v, name, dy] of [[MARKS.debi, 'Debi 2023', 0], [MARKS.feb2014, 'Feb 2014', 10], [MARKS.yearly, 'Usual yearly high', 0]]) {
-    s.append(svg('line', { x1: 0, x2: 66, y1: y(v), y2: y(v), stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': v === MARKS.yearly ? '4 3' : 'none' }));
-    const words = name === 'Usual yearly high' ? ['Usual', 'year high'] : [name];
-    words.forEach((w, i) => s.append(svg('text', { x: 71, y: y(v) + 5 + dy + i * 17, fill: 'var(--ink)', 'font-size': 16 }, w)));
-  }
-  const ly = Math.max(top + 6, y(MARKS.yearly) + 52);
-  s.append(svg('text', { x: 71, y: ly, fill: 'var(--ink)', 'font-size': 24, 'font-weight': 700 }, m(x.peak)), svg('text', { x: 71, y: ly + 18, fill: 'var(--soft)', 'font-size': 15 }, 'expected'));
-  s.setAttribute('aria-label', `Expected water ${m(x.peak)}, ${compare(x.peak)}`);
+// The castle. Its gate sill is drawn at the height where flooding starts.
+function scene(x) {
+  const s = $('scene'); s.replaceChildren();
+  const rank = x ? x.rank : 0, storm = rank >= 2, dark = matchMedia('(prefers-color-scheme:dark)').matches;
+  const add = (tag, a, text, to = s) => { const n = svg(tag, a, text); to.append(n); return n; };
+  const y = v => 330 - (Math.min(4.6, Math.max(1.75, v)) - LIMITS.flood) * 60;
+  const sky = storm ? (dark ? '#1d2429' : '#77818a') : dark ? '#1c2c3a' : '#b9cdd6';
+  const stone = dark ? '#7d7b72' : '#a5a297', edge = dark ? '#5a5952' : '#7f7c72', lit = dark ? '#929087' : '#bbb8ac', hole = '#23262a', text = storm || dark ? '#fff' : '#17252c';
+  add('rect', { x: 0, y: 0, width: 800, height: 460, fill: sky });
+  add('path', { d: 'M0 322q90-34 190-22t180-10 210 6 220-14V460H0Z', fill: dark ? '#26343a' : '#8fa39c', opacity: .7 });
+  if (storm) for (let i = 0; i < 60; i++) add('line', { x1: i * 97 % 830, y1: i * 53 % 280, x2: i * 97 % 830 - 9, y2: i * 53 % 280 + 24, stroke: '#fff', 'stroke-width': 1.5, opacity: .28 });
+  // rock and hall
+  add('path', { d: 'M236 460L262 372 284 336 300 330H556L574 342 592 380 622 460Z', fill: dark ? '#3c403f' : '#6d706b' });
+  add('rect', { x: 456, y: 214, width: 92, height: 116, fill: stone }); add('path', { d: 'M448 214L502 168 556 214Z', fill: dark ? '#3f4649' : '#59636a' });
+  // tower, with flat Norman corner buttresses
+  add('rect', { x: 306, y: 96, width: 156, height: 234, fill: stone });
+  for (let r = 0; r < 13; r++) { add('line', { x1: 306, x2: 462, y1: 114 + r * 18, y2: 114 + r * 18, stroke: edge, opacity: .45 }); for (let c = 0; c < 5; c++) add('line', { x1: 322 + c * 32 + r % 2 * 14, x2: 322 + c * 32 + r % 2 * 14, y1: 96 + r * 18, y2: 114 + r * 18, stroke: edge, opacity: .45 }); }
+  add('rect', { x: 300, y: 100, width: 20, height: 230, fill: lit }); add('rect', { x: 448, y: 100, width: 20, height: 230, fill: lit });
+  add('rect', { x: 296, y: 92, width: 176, height: 9, fill: edge });
+  for (let i = 0; i < 5; i++) add('rect', { x: 296 + i * 38, y: 68, width: 24, height: 25, fill: i % 4 ? stone : lit });
+  // flag streams with the wind; its colour is the warning
+  const f = x ? Math.min(66, 18 + x.gust * .5) : 30;
+  add('line', { x1: 384, x2: 384, y1: 92, y2: 14, stroke: hole, 'stroke-width': 3 }); add('path', { d: `M385 16q${f / 2}-7 ${f} 3l-9 11 9 11q-${f / 2}-9-${f}-3Z`, fill: 'var(--state)' });
+  // round-headed windows
+  const arch = (cx, top, w, h, fill, extra = {}) => add('path', { d: `M${cx - w / 2} ${top + h}V${top + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${top + h}Z`, fill, ...extra });
+  const glow = storm || dark ? '#f2c063' : hole;
+  for (const [cx, t] of [[374, 126], [394, 126], [384, 184]]) { arch(cx, t - 4, 20, 38, lit); arch(cx, t, 12, 32, glow); }
+  arch(502, 236, 14, 36, glow);
+  // gate with zigzag arch
+  arch(384, 240, 74, 90, lit); 
+  for (let i = 0; i <= 10; i++) { const a = Math.PI * (1 - i / 10), c = [384 - 0, 277]; add('path', { d: 'M-5 5L0-6 5 5Z', fill: edge, transform: `translate(${c[0] + 32 * Math.cos(a)} ${c[1] - 32 * Math.sin(a)}) rotate(${90 - a * 180 / Math.PI})` }); }
+  arch(384, 252, 52, 78, storm || dark ? '#4a3a22' : hole);
+  if (rank === 3) { // barrier boards across the gate
+    for (let i = 0; i < 4; i++) add('rect', { x: 350, y: 282 + i * 12, width: 68, height: 11, fill: i % 2 ? '#e0a526' : '#f0b93a', stroke: '#5b4210' });
+    add('rect', { x: 346, y: 278, width: 7, height: 52, fill: '#343a3d' }); add('rect', { x: 415, y: 278, width: 7, height: 52, fill: '#343a3d' });
+  } else if (rank === 2) for (let i = 0; i < 4; i++) add('rect', { x: 424, y: 286 + i * 11, width: 62, height: 10, fill: i % 2 ? '#e0a526' : '#f0b93a', stroke: '#5b4210' });
+  if (!x) return;
+  // sea, in front of the rock
+  const wave = (top, h, a, moving) => { let d = `M-40 ${top}`; for (let i = 0; i < 11; i++) d += `q20-${h} 40 0t40 0`; const g = add('path', { d: d + 'V480H-40Z', fill: a.fill, opacity: a.opacity }); if (moving) g.setAttribute('class', 'swell'); };
+  const top = y(x.peak), could = y(x.ifLate), high = rank >= 2 && x.ifLate > x.peak + .15;
+  if (high) wave(could, 12, { fill: 'var(--water)', opacity: .38 }, true);
+  wave(top, storm ? 9 : 5, { fill: dark ? '#205f9d' : '#2f78b8', opacity: .93 }, true);
+  const label = (yy, str, side, big) => add('text', { x: side ? 584 : 216, y: yy, 'text-anchor': side ? 'end' : 'start', 'font-size': big ? 19 : 15, 'font-weight': 700, fill: '#fff', stroke: '#14303f', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, str);
+  add('line', { x1: 474, x2: 590, y1: y(MARKS.debi), y2: y(MARKS.debi), stroke: '#fff', 'stroke-width': 2.5, 'stroke-dasharray': '7 4' });
+  label(y(MARKS.debi) - 7, 'Debi 2023', true);
+  label(Math.min(448, top + 26), `Expected ${m(x.peak)}`, false, true);
+  if (high) label(could - 10, `Could reach ${m(x.ifLate)}`, false);
+  s.setAttribute('aria-label', `Castle on the shore. Expected sea ${m(x.peak)}, ${compare(x.peak)}. ${rank === 3 ? 'Barriers are up across the gate.' : rank === 2 ? 'Barriers are ready beside the gate.' : 'No barriers.'}`);
 }
 
 function chart(r) {
-  const box = $('plot'); box.replaceChildren();
-  const W = Math.max(300, box.clientWidth), Ht = 270, L = 34, R = 8, T = 14, B = 34;
+  const box = $('plot'); box.replaceChildren(); if (!box.clientWidth) return;
+  const W = Math.max(280, box.clientWidth), Ht = 270, L = 34, R = 8, T = 14, B = 34;
   const pts = r.series.filter(p => p.t >= r.now - 2 * H && p.t <= r.now + 48 * H); if (pts.length < 2) return;
   const lo = Math.min(-1, ...pts.map(p => p.tide)) - .3, hi = Math.max(4.2, ...pts.map(p => p.level + .2));
   const X = t => L + (t - pts[0].t) / (pts.at(-1).t - pts[0].t) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (Ht - T - B);
@@ -143,30 +185,34 @@ function chart(r) {
   };
 }
 
-let shown = null;
+let shown = null, mode = null;
 function render(r, data, replay) {
   shown = r; const x = r.worst;
   document.body.dataset.status = x.status; $('body').hidden = false;
   $('verdict').textContent = WORD[x.status];
   const days = Math.max(1, Math.round((r.tides.at(-1).time - r.now) / (24 * H)));
-  $('when').textContent = x.rank ? `High tide ${relDay(x.time, r.now, true)} about ${clock(x.peakTime)}` : `Next ${days} days`;
+  $('when').textContent = x.rank ? `High tide ${relDay(x.time, r.now, true)} about ${clock(x.time)}` : `Next ${days} days`;
   const miss = r.tides.find(t => t.nearMiss);
-  $('say').textContent = x.rank
-    ? `The sea should reach ${m(x.peak)}, ${compare(x.peak)}.` + (x.swing ? ` The wind swings sharply to the west near high tide, as in Debi and Eleanor. If it lands badly, the water could reach ${m(x.ifLate)} within the hour.` : x.ifLate > x.peak + .15 ? ` If the storm's timing shifts, it could reach ${m(x.ifLate)}.` : '')
-    : miss ? `A storm is pushing the sea up on ${day(miss.nearMiss.time)}, but it misses high tide.` : `The highest tide, ${relDay(x.time, r.now, true)} about ${clock(x.peakTime)}, stays ${compare(x.peak)}.`;
-  $('todo').hidden = !TODO[x.status]; $('todo').textContent = TODO[x.status] || '';
-  staff(x); chart(r);
+  if (x.tripped) $('verdict').textContent = 'Wave coming: barriers up now';
+  $('by').hidden = x.rank < 2; if (x.rank >= 2) { const by = x.rank === 3 ? `barriers up ${deadline(x, r.now)}` : 'as a precaution. Have the barriers and tape ready'; $('by').textContent = by[0].toUpperCase() + by.slice(1) + (x.rank === 3 && x.barriersBy - r.now > 4 * H ? '. Clear up outside first.' : '.'); }
+  $('say').textContent = x.tripped ? 'The sea has just jumped at Inis Mór. It could reach here within the hour.'
+    : x.wave ? 'Sudden wave risk (meteotsunami), as in Debi and Eleanor. The sea could jump a metre within the hour, close to high tide.'
+    : x.rank ? `The sea should reach ${m(x.peak)}, ${compare(x.peak)}.` + (x.ifLate > x.peak + .15 ? ` It could reach ${m(x.ifLate)}.` : '')
+    : miss ? `A storm is pushing the sea up on ${day(miss.nearMiss.time)}, but it misses high tide.` : `The highest tide, ${relDay(x.time, r.now, true)} about ${clock(x.time)}, stays ${compare(x.peak)}.`;
+  $('tell').hidden = Boolean(replay) || x.rank < 2;
+  scene(x); chart(r); plan(x);
 
-  $('mixTitle').textContent = `What it takes to flood us: ${relDay(x.time, r.now, true)} ${clock(x.peakTime)}`;
+  $('mixTitle').textContent = `For the high tide ${relDay(x.time, r.now, true)} about ${clock(x.time)}`;
   const c = [
     ['Big tide', x.tide >= 2.2, `${m(x.tide)} (Debi 2.3 m)`],
-    ['Sea pushed up by the storm', x.surge >= .6 || x.swing, `${Math.round(x.surge * 100)} cm (Debi 153 cm)`],
-    ['Wind blowing into the bay', onshore(x.dir) > .5 && x.gust >= 60, `${compass(x.dir)}, gusts ${Math.round(x.gust)} km/h`],
-    ['Fast swing to the west', x.swing, x.swing ? 'Yes, like Debi' : 'No'],
+    ['Sea pushed up by the storm', x.surge >= .6 || x.wave, `${Math.round(x.surge * 100)} cm (Debi 153 cm)`],
+    ['Sudden wave risk', x.wave, x.wave ? 'Yes, like Debi' : 'No'],
+    ['Wind blowing into the bay', onshore(x.dir) > .5 && x.gust >= 60, `${compass(x.dir)}, ${Math.round(x.gust)} km/h`],
     ['Low air pressure', x.pressure < 995, `${Math.round(x.pressure)} hPa (Debi 974)`],
   ];
+  if (!replay) c.push(['Sea at Inis Mór now', Boolean(r.jump && r.jump.rise >= JUMP), !r.jump ? 'Gauge is down' : r.jump.rise >= JUMP ? `Jumped ${Math.round(r.jump.rise * 100)} cm` : 'Steady']);
   $('checks').replaceChildren(...c.map(([n, on, v]) => el('li', {}, el('span', { className: on ? 'on' : 'off', textContent: on ? '▲' : '✓', ariaLabel: on ? 'Present' : 'Not present' }), el('b', { textContent: n }), el('span', { className: 'v soft', textContent: v }))));
-  $('tides').replaceChildren(...r.tides.map(t => { const tr = el('tr', {}, el('td', { textContent: `${day(t.time).slice(0, 3)} ${clock(t.time)}` }), el('td', { className: 'tag', textContent: SHORT[t.status] }), el('td', { textContent: `${t.peak.toFixed(1)} m` }), el('td', { textContent: `${Math.round(t.gust)} ${compass(t.dir)}` })); tr.dataset.status = t.status; return tr; }));
+  $('tides').replaceChildren(...r.tides.map(t => { const tr = el('tr', {}, el('td', { textContent: `${day(t.time).slice(0, 3)} ${clock(t.time)}` }), el('td', { className: 'tag', textContent: SHORT[t.status] }), el('td', { textContent: `${t.peak.toFixed(1)} m` }), el('td', { textContent: `${Math.round(t.gust)} ${compass(t.dir).replace('north', 'N').replace('south', 'S').replace('east', 'E').replace('west', 'W')}` })); tr.dataset.status = t.status; return tr; }));
   const w = data.warnings || []; $('official').hidden = !w.length;
   if (w.length) $('official').replaceChildren(el('h2', { textContent: 'Met Éireann warnings for Galway' }), ...w.map(a => el('p', { textContent: `${a.level}: ${a.headline}` })));
   $('replay').hidden = !replay;
@@ -181,6 +227,7 @@ async function live() {
     if (mode) return;
     render(r, data);
     let note = `Checked ${clock(now)}`;
+    if (!r.jump) note += '. Inis Mór gauge is down';
     if (r.gauge) note += `. Galway Port now ${m(r.gauge.level - .07)}`; else note += '. Live gauge is down';
     if (data.missing.includes('surge')) note += '. Official surge forecast is down';
     $('fresh').textContent = note;
@@ -189,13 +236,42 @@ async function live() {
     $('fresh').textContent = note + (!s || !s.alertsOn ? '. Phone alerts are not set up' : now - (s.ok || 0) > 2 * H ? `. Phone alerts have been down since ${day(s.ok)} ${clock(s.ok)}` : '. Phone alerts are on');
   } catch (e) {
     console.error(e); if (mode) return;
-    document.body.dataset.status = ''; $('body').hidden = true; $('todo').hidden = true; $('staff').replaceChildren(); $('when').textContent = '';
+    document.body.dataset.status = ''; $('body').hidden = true; $('by').hidden = $('tell').hidden = true; scene(null); plan(null); $('when').textContent = '';
     $('verdict').textContent = 'Cannot check right now';
     $('say').replaceChildren('This does not mean it is safe. Look at ', el('a', { href: 'https://www.met.ie/warnings', textContent: 'met.ie warnings' }), ' and try again.');
     $('fresh').textContent = `Tried ${clock(now)}`;
   }
 }
-let mode = null;
+// The household's own steps stay on this phone. They are never sent anywhere or kept in this public project.
+const DEFAULT_PLAN = ['Clear up outside: anything that could float into the windows', 'Move the car to higher ground, charge phones, pack a bag', 'Check on everyone in the house', 'Put up the flood barriers', 'Tape and seal the lowest doors', 'Everyone upstairs. If water gets in, do not fight it. Call 112'];
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private browsing */ } } };
+const clean = a => Array.isArray(a) ? a.map(s => String(s).trim().slice(0, 200)).filter(Boolean).slice(0, 30) : [];
+function fromLink() {
+  if (!location.hash.startsWith('#plan=')) return null;
+  try { const a = clean(decodeURIComponent(location.hash.slice(6)).split('|')); return a.length ? a : null; } catch { return null; }
+}
+const linked = fromLink(); if (linked && !store.get('plan')) store.set('plan', linked);
+let planFor = null;
+function plan(x) {
+  planFor = x;
+  const mine = clean(store.get('plan') || linked), steps = mine.length ? mine : DEFAULT_PLAN;
+  const key = x && x.rank >= 2 ? Math.round(x.time / (6 * H)) : 'calm', saved = store.get('ticks');
+  const same = saved && (saved.key === key || (key !== 'calm' && Math.abs(saved.key - key) <= 1)), ticks = !mode && same ? saved.done : [];
+  const list = el('ol', { className: 'plan' }, ...steps.map((t, i) => {
+    const box = el('input', { type: 'checkbox', checked: ticks.includes(t) });
+    box.onchange = () => { if (mode) return; const now = store.get('ticks'), d = new Set(now && same ? now.done : ticks); box.checked ? d.add(t) : d.delete(t); store.set('ticks', { key, done: [...d] }); plan(planFor); };
+    return el('li', {}, el('label', {}, box, el('span', { textContent: `${i + 1}. ${t}` })));
+  }));
+  const edit = el('button', { textContent: 'Change the steps', onclick: () => {
+    const area = el('textarea', { rows: Math.max(6, steps.length + 2), value: steps.join('\n'), ariaLabel: 'Flood plan, one step per line' });
+    $('plan').replaceChildren(el('h2', { textContent: 'Our flood plan' }), el('p', { className: 'soft', textContent: 'One step per line. Saved on this phone only.' }), area,
+      el('div', { className: 'row' }, el('button', { textContent: 'Save', onclick: () => { store.set('plan', clean(area.value.split('\n'))); plan(planFor); } }), el('button', { textContent: 'Cancel', onclick: () => plan(planFor) })));
+    area.focus();
+  } });
+  const inner = [list, el('div', { className: 'row' }, edit)];
+  if (x && x.rank >= 2) $('plan').replaceChildren(el('h2', { textContent: 'Our flood plan' }), ...inner);
+  else { const was = $('plan').querySelector('details'), d = el('details', { open: Boolean(was && was.open) }, el('summary', { textContent: 'Our flood plan' }), ...inner); $('plan').replaceChildren(d); }
+}
 async function replay(k) {
   mode = k; buttons(k);
   const [name, date, actual, after] = STORMS[k], s = await fetch(`storms/${k}.json`).then(r => r.json());
@@ -204,12 +280,21 @@ async function replay(k) {
   $('replay').replaceChildren(el('h2', { textContent: `Replay: ${name}, ${date}` }), el('p', { textContent: `This is 12 hours before the peak, not today. ${actual ? `The water really reached ${actual.toFixed(2)} m. ` : ''}${after}` }), el('div', { className: 'row' }, el('button', { textContent: 'Back to now', onclick: () => { mode = null; history.replaceState(null, '', location.pathname); live(); } })));
   render(r, {}, true); scrollTo({ top: 0 });
 }
+// Opens the phone's share menu (WhatsApp, email, text). A person checks the message and picks who gets it.
+$('share').onclick = async e => {
+  const x = shown.worst, url = location.origin + location.pathname;
+  const text = `Sea flood risk at Oranmore, high tide ${day(x.time)} about ${clock(x.time)}. ${$('say').textContent} This is a home-made forecast, not an official warning. Check met.ie. Emergency: 112.`;
+  if (navigator.share) return navigator.share({ title: 'Oranmore flood risk', text, url }).catch(() => {});
+  try { await navigator.clipboard.writeText(`${text} ${url}`); e.target.textContent = 'Message copied'; } catch { location.href = `mailto:?subject=${encodeURIComponent('Oranmore flood risk')}&body=${encodeURIComponent(`${text} ${url}`)}`; }
+};
 function buttons(k) { $('storms').replaceChildren(...Object.entries(STORMS).map(([id, s]) => { const b = el('button', { textContent: s[0], onclick: () => replay(id) }); b.setAttribute('aria-pressed', id === k); return b; })); }
 let last = 0; const refresh = () => { if (!mode && !document.hidden && Date.now() - last > 6e5) { last = Date.now(); live(); } };
 const ask = new URLSearchParams(location.search).get('replay');
 if (STORMS[ask]) replay(ask); else refresh();
 setInterval(refresh, 60000); document.addEventListener('visibilitychange', refresh);
-new ResizeObserver(() => shown && chart(shown)).observe($('hero'));
+new ResizeObserver(() => shown && chart(shown)).observe($('plot'));
+$('more').addEventListener('toggle', () => shown && chart(shown));
+if (!shown) { scene(null); }
 </script>
 </body>
 </html>

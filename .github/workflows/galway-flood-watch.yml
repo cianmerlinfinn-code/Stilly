@@ -16,9 +16,10 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 65
     env:
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      COMMUNITY_TOPIC: ${{ secrets.COMMUNITY_TOPIC }}
       PAGE_URL: https://cianmerlinfinn-code.github.io/Stilly/galway/
       GH_TOKEN: ${{ github.token }}
     steps:

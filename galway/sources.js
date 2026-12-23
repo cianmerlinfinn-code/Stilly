@@ -1,4 +1,5 @@
 // Fetches live data and turns it into the shape core.js expects.
+import { sampler } from './core.js';
 const WX = 'https://api.open-meteo.com/v1/forecast?latitude=53.15&longitude=-9.30&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl&wind_speed_unit=kmh&timeformat=unixtime&past_days=1&forecast_days=7';
 const SEA = 'https://marine-api.open-meteo.com/v1/marine?latitude=53.15&longitude=-9.30&hourly=sea_level_height_msl,invert_barometer_height&timeformat=unixtime&past_days=1&forecast_days=7';
 const ERD = 'https://erddap.marine.ie/erddap/tabledap/';
@@ -48,6 +49,8 @@ export async function load(fetcher, now) {
     tide: erddap(fetcher, 'imiTidePrediction', ['time', 'Water_Level_ODM'], ['stationID="Galway"', ...span]),
     surge: erddap(fetcher, 'imiSurgePrediction', ['time', 'sea_surface_elevation_due_to_storm_surge'], ['stationID="Galway_Bay"', ...span]),
     gauge: erddap(fetcher, 'IrishNationalTideGaugeNetwork', ['time', 'Water_Level_OD_Malin'], ['station_id="Galway Port"', `time>=${iso(now - 3 * 3600)}`]),
+    outer: erddap(fetcher, 'IrishNationalTideGaugeNetwork', ['time', 'Water_Level_OD_Malin'], ['station_id="Inishmore"', `time>=${iso(now - 3 * 3600)}`]),
+    outerTide: erddap(fetcher, 'imiTidePrediction', ['time', 'Water_Level_ODM'], ['stationID="Inishmore"', `time>=${iso(now - 4 * 3600)}`, `time<=${iso(now + 3600)}`]),
     warnings: json(fetcher, 'https://www.met.ie/Open_Data/json/warning_IRELAND.json'),
   };
   const got = {}, missing = [];
@@ -69,5 +72,11 @@ export async function load(fetcher, now) {
   const g = (got.gauge || []).filter(r => Number.isFinite(r.Water_Level_OD_Malin) && Math.abs(r.Water_Level_OD_Malin) < 6).slice(-5);
   // Middle of the last five readings, so one bad reading cannot set off an alarm.
   if (g.length >= 3) data.gauge = { time: unix(g[g.length - 1].time), level: median(g.map(r => r.Water_Level_OD_Malin)) };
+  // Inis Mor sits at the mouth of the bay and feels a sudden wave first.
+  if (got.outer && got.outer.length && got.outerTide && got.outerTide.length) {
+    const tide = sampler(got.outerTide.map(r => unix(r.time)), got.outerTide.map(r => r.Water_Level_ODM));
+    const time = got.outer.map(r => unix(r.time));
+    data.outer = { time, level: got.outer.map(r => Math.abs(r.Water_Level_OD_Malin) < 6 ? r.Water_Level_OD_Malin : NaN), tide: time.map(tide) };
+  }
   return data;
 }

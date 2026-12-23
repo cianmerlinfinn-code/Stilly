@@ -24,7 +24,29 @@ export const SETUP = 0.0022;
 
 // In both Debi and Eleanor a fast front swung the wind round to the west near high tide, and the sea
 // jumped over a metre in about an hour: roughly 1 m more than steady wind and pressure explain.
+// This behaves like a meteotsunami: a wave built by a sudden change in air pressure racing in with the front.
 export const SWING_EXTRA = 1.0;
+// The same wave passed the Inis Mor gauge 50 to 60 minutes before the Galway peak in both storms,
+// as a jump of about 0.3 m within 45 minutes. A jump this big there, in stormy weather near high tide, trips the alarm.
+export const JUMP = 0.25;
+
+// Biggest rise above the normal tide within 45 minutes, over the last hour of readings.
+// outer: { time, level, tide } with one normal-tide value per reading.
+export function recentJump(outer, now) {
+  if (!outer) return null;
+  const raw = outer.time.map((t, i) => [t, outer.level[i] - outer.tide[i]]).filter(p => Number.isFinite(p[1]) && p[0] <= now && p[0] > now - 2.2 * 3600);
+  if (raw.length < 6 || now - raw[raw.length - 1][0] > 2400) return null;
+  const mid = raw.map((p, i) => { // middle of three, so a single bad reading does nothing
+    const w = [raw[Math.max(0, i - 1)][1], p[1], raw[Math.min(raw.length - 1, i + 1)][1]].sort((a, b) => a - b);
+    return [p[0], w[1]];
+  });
+  let best = { rise: 0, time: null };
+  for (const [t, v] of mid) {
+    if (t < now - 3600) continue;
+    for (const [t0, v0] of mid) if (t0 < t && t - t0 <= 2760 && v - v0 > best.rise) best = { rise: v - v0, time: t };
+  }
+  return best;
+}
 
 export function onshore(dir) { return Math.max(0, Math.cos((dir - BAY_AXIS) * Math.PI / 180)); }
 export function estimateSurge(windKmh, dir, hPa) {
@@ -80,6 +102,7 @@ export function assess(data) {
     return s + gauge.correction * Math.max(0, Math.min(1, 1 - (t - gauge.time) / (6 * H)));
   };
 
+  const jump = recentJump(data.outer, now);
   const start = Math.ceil((now - 6 * H) / STEP) * STEP;
   const end = Math.min(wx.time[wx.time.length - 1], data.tide.time[data.tide.time.length - 1]);
   const series = [];
@@ -95,12 +118,12 @@ export function assess(data) {
     let top = true;
     for (let j = Math.max(0, i - 18); j <= Math.min(series.length - 1, i + 18); j++)
       if (series[j].tide > p.tide || (series[j].tide === p.tide && j < i)) { top = false; break; }
-    if (top) tides.push(judge(p, series, wx, now));
+    if (top) tides.push(judge(p, series, wx, now, jump));
   }
 
   const ahead = tides.filter(x => x.peakTime > now - H);
   const worst = ahead.reduce((a, b) => !a || b.rank > a.rank || (b.rank === a.rank && b.rank === 0 && b.peak > a.peak) ? b : a, null);
-  return { now, series, tides: ahead, worst, gauge, status: worst ? worst.status : null };
+  return { now, series, tides: ahead, worst, gauge, jump, status: worst ? worst.status : null };
 }
 
 // Does a fast Debi/Eleanor-type wind swing cross within three hours of time t?
@@ -119,7 +142,7 @@ export function fastSwing(wx, t) {
   return false;
 }
 
-function judge(hw, series, wx, now) {
+function judge(hw, series, wx, now, jump) {
   const near = series.filter(p => Math.abs(p.t - hw.t) <= 3 * H);
   const top = near.reduce((a, b) => (b.level > a.level ? b : a));
   const maxSurge = Math.max(...near.map(p => p.surge));
@@ -130,7 +153,12 @@ function judge(hw, series, wx, now) {
   const i = nearest(wx.time, top.t);
   const w = { wind: wx.wind[i], gust: wx.gust[i], dir: wx.dir[i], pressure: wx.pressure[i] };
 
-  let rank = top.level >= LIMITS.flood ? 3
+  // The wave has been seen at the mouth of the bay: stormy, a decent tide, and high water close by.
+  const tripped = Boolean(jump && jump.rise >= JUMP && hw.tide >= 1.9 && hw.t - now < 3 * H && hw.t - now > -1.5 * H
+    && wx.time.some((t, k) => Math.abs(t - now) <= 3 * H && wx.gust[k] >= 55));
+  const wave = tripped || (swing && ifLate >= LIMITS.flood); // sudden wave (meteotsunami) risk
+
+  let rank = top.level >= LIMITS.flood || wave ? 3
     : top.level >= LIMITS.prepare || ifLate >= LIMITS.flood ? 2
     : top.level >= LIMITS.watch || ifLate >= LIMITS.prepare ? 1 : 0;
   // Big onshore waves can overtop walls before the still water does.
@@ -139,7 +167,7 @@ function judge(hw, series, wx, now) {
   const early = hw.t - now > 72 * H;
   if (early) rank = Math.min(rank, 1);
   return {
-    time: hw.t, tide: hw.tide, peakTime: top.t, peak: top.level, surge: top.surge, ifLate, early, swing,
+    time: hw.t, tide: hw.tide, peakTime: top.t, peak: top.level, surge: top.surge, ifLate, early, swing, tripped, wave: wave && !early, barriersBy: Math.min(top.t, hw.t) - 2 * H,
     rank, status: NAMES[rank], ...w,
     nearMiss: rank === 0 && surgePeak.surge >= 0.8 ? { time: surgePeak.t, surge: surgePeak.surge } : null,
   };
@@ -159,14 +187,30 @@ export function compare(level) {
 }
 
 function describe(x) {
-  const worse = x.ifLate > x.peak + 0.15 ? ` Could reach ${m(x.ifLate)} if the storm's timing shifts.` : '';
-  const swing = x.swing ? ' Fast wind swing to the west, as in Debi and Eleanor: water can jump over a metre within the hour.' : '';
-  return `High water about ${clock(x.peakTime)} ${day(x.peakTime)}: ${m(x.peak)}, ${compare(x.peak)}. Wind ${compass(x.dir)}, gusts ${Math.round(x.gust)} km/h.${worse}${swing}`;
+  if (x.tripped) return `The sea has just jumped at Inis Mór. A sudden wave could reach Oranmore within the hour. High tide is about ${clock(x.time)}.`;
+  const worse = x.ifLate > x.peak + 0.15 ? ` Could reach ${m(x.ifLate)}.` : '';
+  const wave = x.wave ? ' Sudden wave (meteotsunami) risk, as in Debi: water can jump a metre within the hour.' : '';
+  return `High tide about ${clock(x.time)} ${day(x.time)}. Expected ${m(x.peak)}, ${compare(x.peak)}.${worse}${wave}`;
 }
-const TITLES = [null, 'Flood watch: Oranmore', 'Get ready: flooding possible', 'FLOOD LIKELY: Oranmore'];
-const ADVICE = [null, 'No need to act yet. Check the app again later.',
-  'Move cars and valuables, and get sandbags or barriers ready.',
-  'Put barriers up, move cars, get upstairs or to higher ground. Stay away from the shore. Emergency: 112.'];
+// "tonight before bed" is easier to act on than "02:40".
+export function deadline(x, now) {
+  if (x.barriersBy <= now + 1800) return 'now';
+  const h = +clock(x.barriersBy).slice(0, 2);
+  if (h >= 22 || h < 8) {
+    const eve = x.barriersBy - (h < 8 ? 86400 : 0);
+    return x.barriersBy - now < 8 * H ? `before you go to bed, by ${clock(x.barriersBy)} at the latest` : `before bed on ${day(eve)}`;
+  }
+  return `by ${clock(x.barriersBy)} ${day(x.barriersBy)}`;
+}
+const TITLES = [null, 'Keep an eye on it', 'Possible flood: clear up outside', 'PUT UP THE BARRIERS'];
+const advice = (x, now) => [null, 'Barriers can stay down for now.', 'As a precaution, clear up outside so nothing can float into the windows, and have the barriers and tape ready.',
+  `Barriers up ${deadline(x, now)}. ${x.barriersBy - now > 4 * H ? 'First clear up outside while it is calm, so nothing can float into the windows. ' : ''}Move cars, stay away from the shore and the gates. Emergency: 112.`][x.rank];
+
+// Is a stormy high tide close enough to watch the sea minute by minute?
+export function stormTide(result, data, now) {
+  const near = result.tides.some(x => x.time - now < 3.5 * H && x.time - now > -1.5 * H && (x.rank >= 2 || x.tide >= 1.9));
+  return near && (result.tides[0].rank >= 2 || data.wx.time.some((t, k) => Math.abs(t - now) <= 3 * H && data.wx.gust[k] >= 55));
+}
 
 // Decide which phone alerts to send. state: { tides:[{time,rank,sentAt,final}] }
 export function decideAlerts(result, state, now) {
@@ -178,13 +222,15 @@ export function decideAlerts(result, state, now) {
     if (s) used.add(s);
     const cur = s ? { ...s, time: x.time } : { time: x.time, rank: 0, sentAt: 0, final: false };
     const push = kind => {
-      const title = x.rank === 2 && x.swing ? 'FLOOD RISK: Debi-type storm' : TITLES[x.rank];
-      out.push({ kind, title: (kind === 'final' ? 'SOON - ' : '') + title, message: `${describe(x)} ${ADVICE[x.rank]}`, priority: x.rank === 2 && x.swing ? 5 : [0, 3, 4, 5][x.rank] });
+      out.push({ kind, title: (x.tripped ? 'WAVE COMING: ' : kind === 'final' ? 'SOON: ' : '') + TITLES[x.rank], message: `${x.rank === 3 ? advice(x, now) + ' ' + describe(x) : describe(x) + ' ' + advice(x, now)}`, priority: [0, 3, 4, 5][x.rank] });
       cur.sentAt = now;
       cur.rank = x.rank;
     };
-    const left = x.peakTime - now;
-    if (left > 0 && x.rank > cur.rank) {
+    const left = Math.max(x.peakTime, x.time) - now;
+    if (x.tripped && !cur.tripped) { // always worth waking people for, even if already warned
+      push('wave');
+      cur.tripped = cur.final = true;
+    } else if (left > 0 && x.rank > cur.rank) {
       push('new');
       if (x.rank >= 2 && left <= 3 * H) cur.final = true;
     } else if (left > 0 && x.rank >= 2 && left <= 3 * H && !cur.final) {

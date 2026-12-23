@@ -3,15 +3,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load } from './sources.js';
-import { assess, decideAlerts } from './core.js';
+import { assess, decideAlerts, stormTide } from './core.js';
 
 const dir = process.argv[2] || '.';
 const file = join(dir, 'status.json');
 const topic = process.env.NTFY_TOPIC;
+const community = process.env.COMMUNITY_TOPIC; // optional: neighbours get only the serious ones
 const page = process.env.PAGE_URL;
-const now = Math.floor(Date.now() / 1000);
 
-async function send({ title, message, priority }) {
+async function send({ title, message, priority }, topic = process.env.NTFY_TOPIC) {
   if (!topic) { console.log('NOT SENT (no NTFY_TOPIC):', title, '|', message); return; }
   const r = await fetch('https://ntfy.sh/', {
     method: 'POST', signal: AbortSignal.timeout(20000),
@@ -30,23 +30,45 @@ if (process.argv.includes('--test')) {
 let old = {};
 try { old = JSON.parse(readFileSync(file, 'utf8')); } catch { /* first run */ }
 
-const status = { ...old, checked: now, alertsOn: Boolean(topic) };
-let failed = null;
-try {
-  const result = assess(await load(fetch, now));
-  if (!result.worst) throw new Error('No tides could be worked out');
-  const { alerts, state } = decideAlerts(result, old.state || {}, now);
-  if ((old.failures || 0) >= 6) alerts.push({ title: 'Flood watch is working again', message: 'Live data is back.', priority: 2 });
-  for (const a of alerts) await send(a);
-  Object.assign(status, { state, ok: now, failures: 0, worst: result.worst });
-  console.log(result.worst.status, `peak ${result.worst.peak.toFixed(2)} m`, `${alerts.length} alert(s)`);
-} catch (e) {
-  // State is left as it was, so an alert that could not be sent is tried again next time.
-  failed = e;
-  status.failures = (old.failures || 0) + 1;
-  if (status.failures === 6) {
-    await send({ title: 'Flood watch cannot see', message: 'No live data for over an hour. Check met.ie yourself until this clears.', priority: 3 }).catch(() => {});
+async function check() {
+  const now = Math.floor(Date.now() / 1000);
+  const status = { ...old, checked: now, alertsOn: Boolean(topic) };
+  let danger = false, failed = null;
+  try {
+    const data = await load(fetch, now), result = assess(data);
+    if (!result.worst) throw new Error('No tides could be worked out');
+    const { alerts, state } = decideAlerts(result, old.state || {}, now);
+    if ((old.failures || 0) >= 6) alerts.push({ title: 'Flood watch is working again', message: 'Live data is back.', priority: 2 });
+    for (const a of alerts) await send(a);
+    if (community) {
+      for (const a of alerts.filter(a => a.priority === 5 || a.kind === 'clear')) {
+        const note = { ...a, title: a.kind === 'clear' ? a.title : 'Sea flood risk at Oranmore', message: `${a.message} Home-made forecast, not an official warning: check met.ie.` };
+        await send(note, community).catch(e => console.error('Neighbours not told:', e.message)); // never hold up the household's own alert
+      }
+    }
+    Object.assign(status, { state, ok: now, failures: 0, worst: result.worst });
+    danger = stormTide(result, data, now);
+    console.log(new Date(now * 1000).toISOString(), result.worst.status, `peak ${result.worst.peak.toFixed(2)} m`, `Inis Mor jump ${result.jump ? result.jump.rise.toFixed(2) + ' m' : 'unknown'}`, `${alerts.length} alert(s)`);
+  } catch (e) {
+    // State is left as it was, so an alert that could not be sent is tried again next time.
+    failed = e;
+    console.error(e);
+    status.failures = (old.failures || 0) + 1;
+    if (status.failures === 6) {
+      await send({ title: 'Flood watch cannot see', message: 'No live data for a while. Check met.ie yourself until this clears.', priority: 3 }).catch(() => {});
+    }
   }
+  writeFileSync(file, JSON.stringify(status));
+  old = status;
+  return { danger, failed };
 }
-writeFileSync(file, JSON.stringify(status));
-if (failed) { console.error(failed); process.exitCode = 1; }
+
+// Every 15 minutes is too slow to catch a sudden wave, so stay and check every 4 minutes around a stormy high tide.
+const until = Date.now() + 50 * 60000;
+let last = await check(), close = last.danger;
+while (close && Date.now() < until) {
+  await new Promise(done => setTimeout(done, 4 * 60000));
+  last = await check();
+  if (!last.failed) close = last.danger;
+}
+if (last.failed) process.exitCode = 1;

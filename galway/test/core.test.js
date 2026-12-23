@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assess, decideAlerts, estimateSurge, LIMITS } from '../core.js';
+import { recentJump, JUMP, assess, decideAlerts, estimateSurge, LIMITS } from '../core.js';
 import { scenario } from './fake-storm.js';
 const H = 3600, now = 1800000000, highAt = now + 10 * H;
 const debi = { at: highAt, wind: 80, gust: 115, dir: 260, pressure: 978 };
@@ -57,6 +57,22 @@ const verdict = n => {
   const s = storm(n), r = assess({ now: s.peak - 12 * H, wx: s.wx, tide: s.tide, surge: null, gauge: null });
   return r.tides.reduce((a, b) => (Math.abs(b.time - s.peak) < Math.abs(a.time - s.peak) ? b : a));
 };
-for (const n of ['debi', 'eleanor', 'feb2014', 'jan2014']) test(`${n}: flood is flagged 12 hours ahead`, () => assert.ok(verdict(n).rank >= 2));
-for (const n of ['debi', 'eleanor']) test(`${n}: recognised as a fast wind swing`, () => assert.ok(verdict(n).swing));
+for (const n of ['debi', 'eleanor', 'feb2014', 'jan2014']) test(`${n}: barriers up is called 12 hours ahead`, () => assert.equal(verdict(n).status, 'flood'));
+for (const n of ['debi', 'eleanor']) test(`${n}: recognised as a sudden wave risk`, () => assert.ok(verdict(n).wave));
 test('eowyn: huge storm, no flood, no alarm', () => { assert.equal(verdict('eowyn').status, 'ok'); assert.ok(verdict('eowyn').nearMiss); });
+for (const n of ['debi', 'eleanor']) test(`${n}: the Inis Mor gauge trips the alarm before the Galway peak`, () => {
+  const s = storm(n); let first = null;
+  for (let t = s.peak - 6 * H; t < s.peak && !first; t += 300) {
+    // Readings reach us about 12 minutes late.
+    const k = s.outer.time.filter(x => x <= t - 720).length;
+    const outer = { time: s.outer.time.slice(0, k), level: s.outer.level.slice(0, k), tide: s.outer.tide.slice(0, k) };
+    if (assess({ now: t, wx: s.wx, tide: s.tide, surge: null, gauge: null, outer }).tides.some(x => x.tripped)) first = t;
+  }
+  assert.ok(first, 'never tripped');
+  console.log(`# ${n}: tripped ${(s.peak - first) / 60} minutes before the peak`);
+  assert.ok(s.peak - first >= 25 * 60);
+});
+test('a single bad Inis Mor reading does not trip it', () => {
+  const time = Array.from({ length: 24 }, (_, i) => now - 7200 + i * 300), tide = time.map(() => 0), level = time.map((_, i) => (i === 20 ? 2 : 0));
+  assert.ok(recentJump({ time, level, tide }, now).rise < JUMP);
+});
