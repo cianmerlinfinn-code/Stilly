@@ -134,3 +134,18 @@ test('Met Éireann warnings: ours only, worst first, sea ones included, finished
   const down = await metEireann(async () => { throw new Error('offline'); }, now);
   assert.equal(down.warnings, null); // no answer must not look like no warnings
 });
+
+test('Met Éireann phone alerts: only orange and red, once each, again if it gets worse', async () => {
+  const { seriousWarnings } = await import('../core.js');
+  const now = 1800000000, w = (level, from = now + 3600, type = 'wind', sea = false) => ({ level, type, sea, headline: `${type} warning`, from, to: from + 36000 });
+  assert.equal(seriousWarnings([w('yellow')], [], now).alert, null);
+  const a = seriousWarnings([w('orange')], undefined, now);
+  assert.equal(a.alert.priority, 4); assert.match(a.alert.title, /Orange/);
+  assert.equal(seriousWarnings([w('orange')], a.told, now + 900).alert, null);
+  const b = seriousWarnings([w('red')], a.told, now + 900);
+  assert.equal(b.alert.priority, 5);
+  assert.equal(seriousWarnings([w('orange')], b.told, now + 1800).alert, null); // easing off does not buzz
+  assert.ok(seriousWarnings([w('orange', now + 5 * 86400)], a.told, now + 4 * 86400).alert); // next storm does
+  const none = seriousWarnings(null, a.told, now + 900); // met.ie down: stay quiet and remember
+  assert.equal(none.alert, null); assert.equal(none.told.length, 1);
+});

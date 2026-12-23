@@ -1,6 +1,6 @@
 // The six sleep sounds. White, pink, brown and delta are made on the phone; rain and ocean are Stilly's own recordings.
 export const SOUNDS = [
-  { id: 'white', name: 'White', say: 'White noise: a steady hush, like a fan. Best for covering up other sounds.', icon: '<path d="M6 8h.01M13 6h.01M20 9h.01M26 6h.01M9 14h.01M16 13h.01M23 15h.01M5 20h.01M12 21h.01M19 20h.01M26 22h.01M8 27h.01M16 27h.01M23 27h.01" stroke-width="3"/>' },
+  { id: 'white', name: 'White', say: 'White noise: a steady hush, like a fan. Good for covering up other sounds.', icon: '<path d="M6 8h.01M13 6h.01M20 9h.01M26 6h.01M9 14h.01M16 13h.01M23 15h.01M5 20h.01M12 21h.01M19 20h.01M26 22h.01M8 27h.01M16 27h.01M23 27h.01" stroke-width="3"/>' },
   { id: 'pink', name: 'Pink', say: 'Pink noise: softer than white, like steady rain far away.', icon: '<path d="M3 10c4-6 7-6 11 0s7 6 11 0q2-3 4-4M3 18c4-5 7-5 11 0s7 5 11 0q2-2 4-3M3 26c4-4 7-4 11 0s7 4 11 0q2-1 4-2"/>' },
   { id: 'brown', name: 'Brown', say: 'Brown noise: deep and low, like a distant waterfall.', icon: '<path d="M3 23c5 0 6-13 13-13s8 13 13 13M8 27h16"/>' },
   { id: 'rain', name: 'Rain', say: 'Real rain falling on leaves.', icon: '<path d="M9 5c-3 5-4 7-4 9a4 4 0 0 0 8 0c0-2-1-4-4-9zM23 5c-3 5-4 7-4 9a4 4 0 0 0 8 0c0-2-1-4-4-9zM16 16c-3 5-4 7-4 9a4 4 0 0 0 8 0c0-2-1-4-4-9z"/>' },

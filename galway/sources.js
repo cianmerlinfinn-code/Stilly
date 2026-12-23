@@ -1,5 +1,5 @@
 // Fetches live data and turns it into the shape core.js expects.
-import { sampler, ORANMORE_EXTRA } from './core.js?v=10';
+import { sampler, ORANMORE_EXTRA } from './core.js?v=11';
 const WX = 'https://api.open-meteo.com/v1/forecast?latitude=53.15&longitude=-9.30&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl&wind_speed_unit=kmh&timeformat=unixtime&past_days=1&forecast_days=7';
 const SEA = 'https://marine-api.open-meteo.com/v1/marine?latitude=53.15&longitude=-9.30&hourly=sea_level_height_msl,invert_barometer_height&timeformat=unixtime&past_days=1&forecast_days=7';
 const ERD = 'https://erddap.marine.ie/erddap/tabledap/';
@@ -24,7 +24,7 @@ export function ourWarnings(list, now) {
   const rank = { red: 3, orange: 2, yellow: 1 }, text = h => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   return list.map(w => {
     const regions = [].concat(w.regions || []).map(String), sea = regions.includes('EI818'), land = regions.includes('EI10') || regions.includes('EI0') || /galway/i.test(`${w.headline} ${w.description}`);
-    return { sea: sea && !land, ours: sea || land, level: String(w.level || '').toLowerCase(), headline: text(w.headline || w.type || 'Weather warning').replace(/^status \w+\s*-\s*/i, ''), text: text(w.description), from: unix(w.onset), to: unix(w.expiry) };
+    return { sea: sea && !land, ours: sea || land, type: String(w.type || '').toLowerCase(), level: String(w.level || '').toLowerCase(), headline: text(w.headline || w.type || 'Weather warning').replace(/^status \w+\s*-\s*/i, ''), text: text(w.description), from: unix(w.onset), to: unix(w.expiry) };
   }).filter(w => w.ours && !(w.to <= now)).sort((a, b) => (rank[b.level] || 0) - (rank[a.level] || 0) || a.from - b.from);
 }
 // Each part is null if Met Éireann could not be reached, so the page never mistakes "no answer" for "no warnings".

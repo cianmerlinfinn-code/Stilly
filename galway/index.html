@@ -101,11 +101,11 @@ details p+p,details ul{margin-top:10px}
 <p class="soft">Data: Marine Institute (CC BY 4.0), Open-Meteo, Met Éireann, OPW. Lettering: Almendra (OFL).</p>
 </details></section>
 </main>
-<dialog id="met" aria-label="Met Éireann"></dialog>
+<dialog id="met" aria-label="Met Éireann"><p>Getting the latest from Met Éireann…</p></dialog>
 <script type="module">
-import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=10';
-import { load, bigTides, metEireann } from './sources.js?v=10';
-import { moon, nearestSyzygy } from './moon.js?v=10';
+import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=11';
+import { load, bigTides, metEireann } from './sources.js?v=11';
+import { moon, nearestSyzygy } from './moon.js?v=11';
 const $ = id => document.getElementById(id), H = 3600;
 const STATUS_URL = 'https://raw.githubusercontent.com/cianmerlinfinn-code/Stilly/flood-state/status.json';
 const STORMS = {
@@ -296,6 +296,7 @@ function showMet(d, now) {
     el('p', { className: 'soft', textContent: 'Warnings and forecast: Met Éireann, CC BY 4.0.' }));
 }
 $('metOpen').onclick = () => $('met').showModal();
+if (location.hash === '#met') $('met').showModal(); // from a phone alert
 $('met').onclick = e => { if (e.target === $('met') && e.clientX < $('met').getBoundingClientRect().left) $('met').close(); };
 
 async function live() {

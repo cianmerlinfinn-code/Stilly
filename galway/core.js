@@ -291,3 +291,18 @@ export function accuracy(log) {
   const d = (log || []).filter(e => e.was != null).map(e => Math.abs(e.said - e.was)).sort((a, b) => a - b);
   return d.length < 4 ? null : { tides: d.length, typical: d[d.length >> 1], worst: d[d.length - 1] };
 }
+
+// Met Éireann warnings worth waking someone for: orange or red, for Galway or our sea. Each is told once,
+// and again only if it goes up a level or a separate one is issued.
+export function seriousWarnings(list, told, now) {
+  const RANK = { orange: 2, red: 3 }, kept = (told || []).filter(t => t.to > now - 6 * H).map(t => ({ ...t })), fresh = [];
+  for (const w of list || []) {
+    const rank = RANK[w.level]; if (!rank) continue;
+    const to = Number.isFinite(w.to) ? w.to : now + 24 * H, from = Number.isFinite(w.from) ? w.from : now;
+    const same = kept.find(t => t.type === w.type && t.sea === w.sea && from <= t.to + 6 * H);
+    if (!same || rank > same.rank) fresh.push(w);
+    if (same) { same.rank = Math.max(same.rank, rank); same.to = Math.max(same.to, to); } else kept.push({ type: w.type, sea: w.sea, rank, to });
+  }
+  const top = fresh.some(w => w.level === 'red') ? 'Red' : 'Orange', day = t => Number.isFinite(t) ? ` From ${shortDate(t)} ${clock(t)}.` : '';
+  return { told: kept, alert: fresh.length ? { title: `Met Éireann: ${top} warning`, priority: top === 'Red' ? 5 : 4, message: `${fresh.map(w => `${w.headline}.${day(w.from)}`).join(' ')} Our own flood alarm is separate: it will tell you if you need the barriers.` } : null };
+}

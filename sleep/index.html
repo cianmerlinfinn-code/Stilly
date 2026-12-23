@@ -36,6 +36,9 @@ a{color:var(--gold)}.small{font-size:14px;color:var(--soft)}#player .small{margi
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:18px}details p{margin-top:10px;font-size:15px}
 @media(max-width:360px){.six{gap:0}.six button{font-size:12px}}
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#dark{position:fixed;inset:0;z-index:9;border:0;background:#000;color:#6d6455;font-size:17px;display:grid;place-items:center;width:100%;cursor:none}
+#dark span{animation:gone 5s ease-in forwards}@keyframes gone{60%{opacity:1}to{opacity:0}}
+.back{text-align:center;font-size:15px}
 </style>
 </head>
 <body>
@@ -49,6 +52,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{o
 <div class="line" id="timers" role="group" aria-label="Fade out after"><span>Fade out after</span></div>
 <label>Volume <input type="range" id="vol" min="0" max="1" step="0.01"></label>
 <button id="stop" hidden>Stop</button>
+<p class="small" style="margin-top:10px">The screen goes black by itself while a sound plays. Touch it to bring it back.</p>
 </section>
 <section class="card">
 <h2>Sleep hypnosis with Michael Sealey</h2>
@@ -65,7 +69,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{o
 <p class="small">Studies: <a href="https://academic.oup.com/sleep/advance-article/doi/10.1093/sleep/zsag001/8452884">pink noise trial, 2026</a>, <a href="https://academic.oup.com/sleep/article/48/11/zsaf275/8251384">sleep sounds review, 2025</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC13130302/">music and binaural beats review</a>, <a href="https://link.springer.com/article/10.5664/jcsm.6952">hypnosis review, 2018</a>.</p>
 <p class="small">Rain by Gravity Sound (CC BY 4.0) and sea by Ganesh Mohan T (CC BY-SA 4.0), from Wikimedia Commons, softened and looped. The hypnosis sessions belong to Michael Sealey and play from <a href="https://www.youtube.com/user/MichaelSealey">his YouTube channel</a>. This app is not connected with him.</p>
 </details></section>
+<p class="back"><a href="../">Stilly, for calm and breathing</a></p>
 </main>
+<button id="dark" aria-label="Show the screen" hidden><span>Good night. Touch to bring the screen back.</span></button>
 <script type="module">
 import { SOUNDS, start } from './sound.js';
 import { TALKS } from './talks.js';
@@ -118,6 +124,12 @@ $('timers').append(...TIMES.map(([m, l]) => { const b = document.createElement('
 press($('timers'), saved.mins);
 $('vol').value = saved.vol; $('vol').oninput = () => { saved.vol = +$('vol').value; save(); if (playing) playing.setVolume(saved.vol); };
 $('stop').onclick = () => stopSound();
+
+// No bright screen in bed: ten seconds after the last touch, a playing sound turns the whole screen black.
+let idle;
+const wait = () => { clearTimeout(idle); idle = setTimeout(() => { if (!playing) return; $('dark').hidden = false; document.querySelector('meta[name=theme-color]').content = '#000000'; }, 10000); };
+$('dark').onclick = () => { $('dark').hidden = true; document.querySelector('meta[name=theme-color]').content = '#0b0a0e'; };
+['pointerdown', 'keydown', 'input', 'scroll', 'click'].forEach(e => addEventListener(e, wait, { passive: true }));
 </script>
 </body>
 </html>

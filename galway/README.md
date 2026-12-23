@@ -12,6 +12,8 @@ Warns when the sea could flood Oranmore and inner Galway Bay. Page: https://cian
 
 Everyone in the house can subscribe to the same topic.
 
+The phone also buzzes for Met Éireann's own **orange and red** warnings, only for Galway or our stretch of sea (Loop Head to Slyne Head). Yellow ones show in the app only.
+
 ## Warn the neighbours (optional)
 
 - When the risk is serious the app shows **Warn the neighbours**, which opens the phone's share menu for WhatsApp, text or email.

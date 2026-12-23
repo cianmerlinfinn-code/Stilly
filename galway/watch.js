@@ -3,8 +3,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { load, oranmoreGauge } from './sources.js';
-import { assess, decideAlerts, score, stormTide } from './core.js';
+import { load, metEireann, oranmoreGauge } from './sources.js';
+import { assess, decideAlerts, score, seriousWarnings, stormTide } from './core.js';
 
 const dir = process.argv[2] || '.';
 const file = join(dir, 'status.json');
@@ -12,11 +12,11 @@ const topic = process.env.NTFY_TOPIC;
 const community = process.env.COMMUNITY_TOPIC; // optional: neighbours get only the serious ones
 const page = process.env.PAGE_URL;
 
-async function send({ title, message, priority }, topic = process.env.NTFY_TOPIC) {
+async function send({ title, message, priority, open = '#todo', label = 'Show me what to do' }, topic = process.env.NTFY_TOPIC) {
   if (!topic) { console.log('NOT SENT (no NTFY_TOPIC):', title, '|', message); return; }
   const r = await fetch('https://ntfy.sh/', {
     method: 'POST', signal: AbortSignal.timeout(20000),
-    body: JSON.stringify({ topic, title, message, priority, tags: [priority >= 4 ? 'rotating_light' : 'ocean'], ...(page ? { click: `${page}#todo`, actions: [{ action: 'view', label: 'Show me what to do', url: `${page}#todo` }] } : {}) }),
+    body: JSON.stringify({ topic, title, message, priority, tags: [priority >= 4 ? 'rotating_light' : 'ocean'], ...(page ? { click: page + open, actions: [{ action: 'view', label, url: page + open }] } : {}) }),
   });
   if (!r.ok) throw new Error(`ntfy: HTTP ${r.status}`);
 }
@@ -84,6 +84,12 @@ async function check() {
       await tell({ title: 'Flood watch cannot see', time: now, message: 'No live data for a while. Check met.ie yourself until this clears.', priority: 3 }, status).catch(() => {});
     }
   }
+  // Met Éireann's own serious warnings. Kept apart, so it still works if our forecast fails. Phone only, no email.
+  try {
+    const { told, alert } = seriousWarnings((await metEireann(fetch, now)).warnings, old.met, now);
+    if (alert) await send({ ...alert, open: '#met', label: 'Read the warning' });
+    status.met = told;
+  } catch (e) { console.error('Met Éireann warning not sent, will try again:', e.message); }
   writeFileSync(file, JSON.stringify(status));
   if (process.env.SAVE) try { execFileSync('sh', [process.env.SAVE, dir], { stdio: 'inherit' }); } catch (e) { console.error('Not saved:', e.message); }
   old = status;
