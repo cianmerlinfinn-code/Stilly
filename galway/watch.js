@@ -2,6 +2,7 @@
 // Usage: node watch.js <state-dir>      Test message: node watch.js <state-dir> --test
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { load, oranmoreGauge } from './sources.js';
 import { assess, decideAlerts, score, stormTide } from './core.js';
 
@@ -20,8 +21,30 @@ async function send({ title, message, priority }, topic = process.env.NTFY_TOPIC
   if (!r.ok) throw new Error(`ntfy: HTTP ${r.status}`);
 }
 
+// Email: post the alert as an issue on this project that names its owner. GitHub then emails the owner,
+// so no address or password is kept here, and it still works if ntfy is down.
+async function email({ title, message }) {
+  const { GH_TOKEN, GITHUB_REPOSITORY: repo } = process.env;
+  if (!GH_TOKEN || !repo) { console.log('NOT EMAILED (not on GitHub):', title); return; }
+  const r = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+    method: 'POST', signal: AbortSignal.timeout(20000), headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'flood-watch' },
+    body: JSON.stringify({ title, body: `**${message}**\n\n${page ? `[Show me what to do](${page}#todo)\n\n` : ''}Home-made forecast, not an official warning. For @${repo.split('/')[0]}` }),
+  });
+  if (!r.ok) throw new Error(`GitHub email: HTTP ${r.status}`);
+}
+
+// Both ways at once. Only a failed phone alert is tried again; an email that went out is not repeated.
+async function tell(a, status) {
+  const key = `${a.title}|${Math.round((a.time || 0) / 21600)}`, mailed = (status.mailed || []).slice(-20);
+  const [phone, mail] = await Promise.allSettled([send(a), mailed.includes(key) ? null : email(a)]);
+  if (mail.status === 'fulfilled') status.mailed = mailed.includes(key) ? mailed : [...mailed, key]; else console.error(mail.reason.message);
+  if (phone.status === 'rejected') throw phone.reason;
+  if (!topic && mail.status === 'rejected') throw mail.reason;
+}
+
 if (process.argv.includes('--test')) {
-  if (!topic) throw new Error('NTFY_TOPIC is not set');
+  await email({ title: 'Test: Galway flood watch', message: 'This is only a test. Your email alerts are working.' });
+  if (!topic) { console.log('Test email sent. NTFY_TOPIC is not set, so no phone alert.'); process.exit(0); }
   await send({ title: 'Test: Galway flood watch', message: 'This is only a test. Your phone alerts are working.', priority: 4 });
   console.log('Test alert sent');
   process.exit(0);
@@ -41,8 +64,8 @@ async function check() {
     const result = assess(data);
     if (!result.worst) throw new Error('No tides could be worked out');
     const { alerts, state } = decideAlerts(result, old.state || {}, now);
-    if ((old.failures || 0) >= 6) alerts.push({ title: 'Flood watch is working again', message: 'Live data is back.', priority: 2 });
-    for (const a of alerts) await send(a);
+    if ((old.failures || 0) >= 6) alerts.push({ title: 'Flood watch is working again', time: now, message: 'Live data is back.', priority: 2 });
+    for (const a of alerts) await tell(a, status);
     if (community) {
       for (const a of alerts.filter(a => a.priority === 5 || a.kind === 'clear')) {
         const note = { ...a, title: a.kind === 'clear' ? a.title : 'Sea flood risk at Oranmore', message: `${a.message} Home-made forecast, not an official warning: check met.ie.` };
@@ -58,16 +81,18 @@ async function check() {
     console.error(e);
     status.failures = (old.failures || 0) + 1;
     if (status.failures === 6) {
-      await send({ title: 'Flood watch cannot see', message: 'No live data for a while. Check met.ie yourself until this clears.', priority: 3 }).catch(() => {});
+      await tell({ title: 'Flood watch cannot see', time: now, message: 'No live data for a while. Check met.ie yourself until this clears.', priority: 3 }, status).catch(() => {});
     }
   }
   writeFileSync(file, JSON.stringify(status));
+  if (process.env.SAVE) try { execFileSync('sh', [process.env.SAVE, dir], { stdio: 'inherit' }); } catch (e) { console.error('Not saved:', e.message); }
   old = status;
   return { danger, failed };
 }
 
-// Every 15 minutes is too slow to catch a sudden wave, so stay and check every 4 minutes around a stormy high tide.
-const until = Date.now() + 50 * 60000;
+// GitHub often starts these runs an hour apart. That is too slow to catch a sudden wave, so around a stormy high tide
+// stay on and check every 4 minutes until it has passed.
+const until = Date.now() + 5 * 3600000;
 let last = await check(), close = last.danger;
 while (close && Date.now() < until) {
   await new Promise(done => setTimeout(done, 4 * 60000));

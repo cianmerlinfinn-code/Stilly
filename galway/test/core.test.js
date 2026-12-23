@@ -112,3 +112,11 @@ test('scores its own forecasts', async () => {
   assert.equal(accuracy(done), null);
   assert.ok(Math.abs(accuracy([...done, ...done, ...done, ...done]).typical - 0.1) < 1e-9);
 });
+test('waves on a high tide: board the windows, once, without calling for the barriers', () => {
+  const at = now + 10 * H, d = scenario({ now, tideHigh: 2.5, highAt: at, storm: { at, wind: 45, gust: 85, dir: 250, pressure: 1005 } });
+  const r = assess(d); assert.equal(r.worst.rank, 2); assert.ok(r.worst.waves);
+  const a = decideAlerts(r, {}, now); assert.equal(a.alerts[0].title, 'PUT UP THE WINDOW BOARDS'); assert.match(a.alerts[0].message, /window boards up/i);
+  assert.equal(decideAlerts(r, a.state, now + 600).alerts.length, 0);
+  const offshore = scenario({ now, tideHigh: 2.5, highAt: at, storm: { at, wind: 45, gust: 85, dir: 70, pressure: 1005 } });
+  assert.ok(!assess(offshore).worst.waves);
+});

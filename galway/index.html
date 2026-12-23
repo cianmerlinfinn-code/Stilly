@@ -92,9 +92,9 @@ details p+p,details ul{margin-top:10px}
 </details></section>
 </main>
 <script type="module">
-import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=7';
-import { load, bigTides } from './sources.js?v=7';
-import { moon, nearestSyzygy } from './moon.js?v=7';
+import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=8';
+import { load, bigTides } from './sources.js?v=8';
+import { moon, nearestSyzygy } from './moon.js?v=8';
 const $ = id => document.getElementById(id), H = 3600;
 const STATUS_URL = 'https://raw.githubusercontent.com/cianmerlinfinn-code/Stilly/flood-state/status.json';
 const STORMS = {
@@ -215,9 +215,11 @@ function render(r, data, replay) {
   $('when').textContent = x.rank ? `High tide ${relDay(x.time, r.now, true)} about ${clock(x.time)}` : `Next ${days} days, to ${date(r.tides.at(-1).time)}`;
   const miss = r.tides.find(t => t.nearMiss);
   if (x.tripped) $('verdict').textContent = 'Wave coming: barriers up now';
-  $('by').hidden = x.rank < 2; if (x.rank >= 2) { const by = x.rank === 3 ? `barriers up ${deadline(x, r.now)}` : 'as a precaution. Have the barriers and tape ready'; $('by').textContent = by[0].toUpperCase() + by.slice(1) + (x.rank === 3 && x.barriersBy - r.now > 4 * H ? '. Clear up outside first.' : '.'); }
+  if (x.waves && x.rank === 2) $('verdict').textContent = 'Board the windows';
+  $('by').hidden = x.rank < 2; if (x.rank >= 2) { const by = x.rank === 3 ? `barriers up ${deadline(x, r.now)}` : x.waves ? `window boards up ${deadline(x, r.now)}. Clear up outside, and have the barriers ready` : 'as a precaution. Have the barriers and tape ready'; $('by').textContent = by[0].toUpperCase() + by.slice(1) + (x.rank === 3 && x.barriersBy - r.now > 4 * H ? '. Clear up outside first.' : '.'); }
   $('say').textContent = x.tripped ? 'The sea has just jumped at Inis Mór. It could reach here within the hour.'
     : x.wave ? 'Sudden wave risk (meteotsunami), as in Debi and Eleanor. The sea could jump a metre within the hour, close to high tide.'
+    : x.waves && x.rank === 2 ? `Big waves on a high tide could throw stones and seaweed at the windows. The sea itself should reach ${m(x.peak)}, ${compare(x.peak)}.`
     : x.rank ? `The sea should reach ${m(x.peak)}, ${compare(x.peak)}.` + (x.ifLate > x.peak + .15 ? ` It could reach ${m(x.ifLate)}.` : '')
     : miss ? `A storm is pushing the sea up on ${date(miss.nearMiss.time)}, but it misses high tide.` : `The highest tide, ${relDay(x.time, r.now, true)} about ${clock(x.time)}, stays ${compare(x.peak)}.`;
   $('act').hidden = x.rank < 2;
@@ -232,6 +234,7 @@ function render(r, data, replay) {
     ['Big tide', x.tide >= 2.2, `${m(x.tide)} (Debi 2.3 m)`],
     ['Moon pulling bigger tides', pull, title],
     ['Sea pushed up by the storm', x.surge >= .6 || x.wave, `${Math.round(x.surge * 100)} cm (Debi 153 cm)`],
+    ['Waves hitting the windows', x.waves, x.waves ? `Strong wind into the bay at high tide` : 'Not expected'],
     ['Sudden wave risk', x.wave, x.wave ? 'Yes, like Debi' : 'No'],
     ['Wind blowing into the bay', onshore(x.dir) > .5 && x.gust >= 60, `${compass(x.dir)}, ${Math.round(x.gust)} km/h`],
     ['Low air pressure', x.pressure < 995, `${Math.round(x.pressure)} hPa (Debi 974)`],
