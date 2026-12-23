@@ -1,5 +1,5 @@
 // Fetches live data and turns it into the shape core.js expects.
-import { sampler, ORANMORE_EXTRA } from './core.js?v=8';
+import { sampler, ORANMORE_EXTRA } from './core.js?v=9';
 const WX = 'https://api.open-meteo.com/v1/forecast?latitude=53.15&longitude=-9.30&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl&wind_speed_unit=kmh&timeformat=unixtime&past_days=1&forecast_days=7';
 const SEA = 'https://marine-api.open-meteo.com/v1/marine?latitude=53.15&longitude=-9.30&hourly=sea_level_height_msl,invert_barometer_height&timeformat=unixtime&past_days=1&forecast_days=7';
 const ERD = 'https://erddap.marine.ie/erddap/tabledap/';

@@ -71,6 +71,7 @@ details p+p,details ul{margin-top:10px}
 <section class="panel warn" id="replay" hidden></section>
 <section class="panel hero" id="hero"><div class="words"><p class="soft" id="when"></p><p class="verdict" id="verdict">Checking the sea…</p><p class="by" id="by" hidden></p><p class="say" id="say"></p><p class="soft" id="moon" style="margin-top:8px"></p><div class="row" id="act" hidden><button class="go" onclick="document.getElementById('plan').scrollIntoView({behavior:'smooth'})">Show me what to do</button></div><div class="row" id="tell" hidden><button id="share">Warn the neighbours</button></div></div>
 <div class="zig"></div><svg id="scene" viewBox="0 0 800 460" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Oranmore Castle on the shore"></svg></section>
+<section class="panel" id="jobs" hidden></section>
 <section class="panel" id="plan"></section>
 <div id="body" hidden>
 <section class="panel" id="official" hidden></section>
@@ -92,9 +93,9 @@ details p+p,details ul{margin-top:10px}
 </details></section>
 </main>
 <script type="module">
-import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=8';
-import { load, bigTides } from './sources.js?v=8';
-import { moon, nearestSyzygy } from './moon.js?v=8';
+import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=9';
+import { load, bigTides } from './sources.js?v=9';
+import { moon, nearestSyzygy } from './moon.js?v=9';
 const $ = id => document.getElementById(id), H = 3600;
 const STATUS_URL = 'https://raw.githubusercontent.com/cianmerlinfinn-code/Stilly/flood-state/status.json';
 const STORMS = {
@@ -309,7 +310,15 @@ const linked = fromLink(); if (linked && JSON.stringify(linked) !== JSON.stringi
 let planFor = null;
 function plan(x) {
   planFor = x;
-  const mine = clean(store.get('plan') || linked), steps = mine.length ? mine : DEFAULT_PLAN;
+  // Lines that start with "Job:" are to be done in calm weather, so they are kept out of the storm steps.
+  const mine = clean(store.get('plan') || linked), isJob = t => /^job:/i.test(t), all = mine.length ? mine : DEFAULT_PLAN, own = all.filter(t => !isJob(t)), steps = own.length ? own : DEFAULT_PLAN;
+  const jobs = all.filter(isJob), did = clean(store.get('jobs')), todo = jobs.filter(t => !did.includes(t)).length;
+  $('jobs').hidden = Boolean(mode) || !jobs.length || Boolean(x && x.rank >= 2);
+  $('jobs').replaceChildren(el('h2', { textContent: 'Jobs before the next storm' }), el('p', { className: 'soft', textContent: todo ? `${todo} still to do` : 'All done' }), el('ol', { className: 'plan' }, ...jobs.map(t => {
+    const box = el('input', { type: 'checkbox', checked: did.includes(t) });
+    box.onchange = () => { const d = new Set(clean(store.get('jobs'))); box.checked ? d.add(t) : d.delete(t); store.set('jobs', [...d]); plan(planFor); };
+    return el('li', {}, el('label', {}, box, el('span', { textContent: t.replace(/^job:\s*/i, '') })));
+  })));
   const key = x && x.rank >= 2 ? Math.round(x.time / (6 * H)) : 'calm', saved = store.get('ticks');
   const same = saved && (saved.key === key || (key !== 'calm' && Math.abs(saved.key - key) <= 1)), ticks = !mode && same ? saved.done : [];
   const list = el('ol', { className: 'plan' }, ...steps.map((t, i) => {
@@ -322,8 +331,8 @@ function plan(x) {
   const next = el('div', { className: 'next' }, ...(left < 0 ? [el('p', { textContent: 'All done.' }), el('p', { textContent: 'Stay upstairs and away from the shore until the tide drops.' })]
     : [el('p', { className: 'soft', textContent: `Do this now (step ${left + 1} of ${steps.length})` }), el('p', { textContent: steps[left] }), el('button', { className: 'go', textContent: mode ? 'Done (replay only)' : 'Done, next step', disabled: Boolean(mode), onclick: () => list.querySelectorAll('input')[left].click() })]));
   const edit = el('button', { textContent: 'Change the steps', onclick: () => {
-    const area = el('textarea', { rows: Math.max(6, steps.length + 2), value: steps.join('\n'), ariaLabel: 'Flood plan, one step per line' });
-    $('plan').replaceChildren(el('h2', { textContent: 'Our flood plan' }), el('p', { className: 'soft', textContent: 'One step per line. Saved on this phone only.' }), area,
+    const area = el('textarea', { rows: Math.max(6, all.length + 2), value: all.join('\n'), ariaLabel: 'Flood plan, one step per line' });
+    $('plan').replaceChildren(el('h2', { textContent: 'Our flood plan' }), el('p', { className: 'soft', textContent: 'One step per line. Start a line with "Job:" for something to do in calm weather. Saved on this phone only.' }), area,
       el('div', { className: 'row' }, el('button', { textContent: 'Save', onclick: () => { store.set('plan', clean(area.value.split('\n'))); plan(planFor); } }), el('button', { textContent: 'Cancel', onclick: () => plan(planFor) })));
     area.focus();
   } });
