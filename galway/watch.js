@@ -43,9 +43,9 @@ async function tell(a, status) {
 }
 
 if (process.argv.includes('--test')) {
-  await email({ title: 'Test: Galway flood watch', message: 'This is only a test. Your email alerts are working.' });
+  await email({ title: 'Test: Oranmore Flood Watch', message: 'This is only a test. Your email alerts are working.' });
   if (!topic) { console.log('Test email sent. NTFY_TOPIC is not set, so no phone alert.'); process.exit(0); }
-  await send({ title: 'Test: Galway flood watch', message: 'This is only a test. Your phone alerts are working.', priority: 4 });
+  await send({ title: 'Test: Oranmore Flood Watch', message: 'This is only a test. Your phone alerts are working.', priority: 4 });
   console.log('Test alert sent');
   process.exit(0);
 }

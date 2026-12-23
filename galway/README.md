@@ -6,7 +6,7 @@ Warns when the sea could flood Oranmore and inner Galway Bay. Page: https://cian
 
 1. Install the free **ntfy** app on your phone. Tap **+** and subscribe to a long, hard-to-guess topic name. Anyone who knows the name can read or send alerts, so do not put it in this public repository.
 2. On GitHub: **Settings > Secrets and variables > Actions > New repository secret**. Name `NTFY_TOPIC`, value your topic name.
-3. **Actions > Galway flood watch > Run workflow**. A test alert should reach your phone.
+3. **Actions > Oranmore Flood Watch > Run workflow**. A test alert should reach your phone.
    Email needs no setup: each alert is also posted as an issue naming the owner, and GitHub emails them. Those issues are public, like the page.
 4. In the phone's settings, let ntfy break through silent or Do Not Disturb. Floods here have come at 5 am.
 

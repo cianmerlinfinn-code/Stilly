@@ -1,4 +1,4 @@
-name: Galway flood watch
+name: Oranmore Flood Watch
 on:
   schedule:
     - cron: '4,19,34,49 * * * *'
