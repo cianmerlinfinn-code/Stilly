@@ -63,18 +63,27 @@ details p+p,details ul{margin-top:10px}
 #body{display:grid;gap:18px}
 [hidden]{display:none!important}
 .checks li{display:grid!important;grid-template-columns:24px 1fr;column-gap:12px;align-items:start}.checks li .v{grid-column:2;text-align:left!important;white-space:normal;margin:0}#feeds p,#big .scroll{margin-top:12px}
+/* Met Éireann: a bar at the top that opens a side panel */
+#metOpen{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border-radius:3px;border-left:6px solid var(--lv,var(--line));padding:10px 14px}
+[data-lv=none]{--lv:#3f7d4e}[data-lv=yellow]{--lv:#f2c500}[data-lv=orange]{--lv:#ef7d00}[data-lv=red]{--lv:#d3201f}
+#met{margin:0 0 0 auto;width:min(430px,92vw);max-width:none;height:100dvh;max-height:none;border:0;border-left:1px solid var(--line);background:var(--bg);color:var(--ink);padding:max(16px,env(safe-area-inset-top)) 16px 32px;overflow-y:auto}
+#met::backdrop{background:#000a}#met[open]{animation:slide .2s ease-out}@keyframes slide{from{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#met[open]{animation:none}}
+#met .top{display:flex;justify-content:space-between;align-items:center;gap:12px}#met h3{font-size:18px;margin:22px 0 4px}#met h3+p{margin-top:0}
+#met .w{background:var(--panel);border-left:8px solid var(--lv,var(--line));padding:12px 14px;margin-top:10px}#met .w b{display:block}
+#met a.link{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:8px 2px;border-top:1px solid var(--line);font-weight:600;text-decoration:none}
 </style>
 </head>
 <body>
 <main>
 <header><h1>Oranmore Flood Watch</h1><p class="soft" id="fresh" role="status">Getting the latest…</p></header>
+<button id="metOpen" aria-haspopup="dialog"><span id="metLine">Met Éireann: checking…</span><span aria-hidden="true">›</span></button>
 <section class="panel warn" id="replay" hidden></section>
 <section class="panel hero" id="hero"><div class="words"><p class="soft" id="when"></p><p class="verdict" id="verdict">Checking the sea…</p><p class="by" id="by" hidden></p><p class="say" id="say"></p><p class="soft" id="moon" style="margin-top:8px"></p><div class="row" id="act" hidden><button class="go" onclick="document.getElementById('plan').scrollIntoView({behavior:'smooth'})">Show me what to do</button></div><div class="row" id="tell" hidden><button id="share">Warn the neighbours</button></div></div>
 <div class="zig"></div><svg id="scene" viewBox="0 0 800 460" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Oranmore Castle on the shore"></svg></section>
 <section class="panel" id="jobs" hidden></section>
 <section class="panel" id="plan"></section>
 <div id="body" hidden>
-<section class="panel" id="official" hidden></section>
 <section class="panel"><h2>High tides ahead</h2><div class="scroll"><table><thead><tr><th>When</th><th>Barriers</th><th>Height</th><th>Gusts, km/h</th></tr></thead><tbody id="tides"></tbody></table></div></section>
 <section class="panel" id="big" hidden></section>
 <section class="panel"><details id="more"><summary>The signs we watch</summary><p class="soft" id="mixTitle"></p><ul class="checks" id="checks"></ul>
@@ -92,10 +101,11 @@ details p+p,details ul{margin-top:10px}
 <p class="soft">Data: Marine Institute (CC BY 4.0), Open-Meteo, Met Éireann, OPW. Lettering: Almendra (OFL).</p>
 </details></section>
 </main>
+<dialog id="met" aria-label="Met Éireann"></dialog>
 <script type="module">
-import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=9';
-import { load, bigTides } from './sources.js?v=9';
-import { moon, nearestSyzygy } from './moon.js?v=9';
+import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=10';
+import { load, bigTides, metEireann } from './sources.js?v=10';
+import { moon, nearestSyzygy } from './moon.js?v=10';
 const $ = id => document.getElementById(id), H = 3600;
 const STATUS_URL = 'https://raw.githubusercontent.com/cianmerlinfinn-code/Stilly/flood-state/status.json';
 const STORMS = {
@@ -209,6 +219,7 @@ function chart(r) {
 
 let shown = null, mode = null, jumped = false;
 function render(r, data, replay) {
+  $('metOpen').hidden = Boolean(replay);
   shown = r; const x = r.worst;
   document.body.dataset.status = x.status; $('body').hidden = false;
   $('verdict').textContent = WORD[x.status];
@@ -242,8 +253,6 @@ function render(r, data, replay) {
   ];
   $('checks').replaceChildren(...c.map(([n, on, v]) => el('li', {}, el('span', { className: on ? 'on' : 'off', textContent: on ? '▲' : '✓', ariaLabel: on ? 'Present' : 'Not present' }), el('b', { textContent: n }), el('span', { className: 'v soft', textContent: v }))));
   $('tides').replaceChildren(...r.tides.map(t => { const tr = el('tr', {}, el('td', {}, el('b', { textContent: shortDate(t.time) }), el('br'), clock(t.time)), el('td', { className: 'tag', textContent: SHORT[t.status] }), el('td', { textContent: `${t.peak.toFixed(1)} m` }), el('td', { textContent: `${Math.round(t.gust)} ${compass(t.dir).replace('north', 'N').replace('south', 'S').replace('east', 'E').replace('west', 'W')}` })); tr.dataset.status = t.status; return tr; }));
-  const w = data.warnings || []; $('official').hidden = !w.length;
-  if (w.length) $('official').replaceChildren(el('h2', { textContent: 'Met Éireann warnings for Galway' }), ...w.map(a => el('p', { textContent: `${a.level}: ${a.headline}` })));
   feeds(r, data, replay);
   $('replay').hidden = !replay; if (replay) $('big').hidden = true;
 }
@@ -260,20 +269,44 @@ function feeds(r, data, replay) {
     buoy('M6', 'far out west'), buoy('M3', 'southwest'),
     ['Galway Bay surge forecast', data.surge, data.surge ? 'Marine Institute, 3 days' : 'Down'],
     ['Wind and pressure forecast', true, lost('wx') ? 'Backup source (ECMWF)' : 'Open-Meteo'],
-    ['Met Éireann warnings', !lost('warnings'), lost('warnings') ? 'Down' : data.warnings.length ? `${data.warnings.length} for Galway` : 'None for Galway'],
+    ['Met Éireann warnings', data.met.warnings, !data.met.warnings ? 'Down' : data.met.warnings.length ? `${data.met.warnings.length} for Galway or our sea` : 'None for Galway'],
   ];
   const a = data.accuracy;
   $('feeds').replaceChildren(el('h2', { textContent: 'What we are listening to' }), el('ul', { className: 'checks' }, ...rows.map(([n, ok, v]) => el('li', {}, el('span', { className: ok ? 'off' : 'on', textContent: ok ? '✓' : '✕', ariaLabel: ok ? 'Working' : 'Not working' }), el('b', { textContent: n }), el('span', { className: 'v soft', textContent: v })))),
     el('p', { className: 'soft', textContent: a ? `Our score: over the last ${a.tides} tides, our forecast 12 hours ahead was typically within ${Math.round(a.typical * 100)} cm of the Oranmore gauge. Worst miss: ${Math.round(a.worst * 100)} cm.` : 'Our score: we check every forecast against the Oranmore gauge. The first results show here after a few tides.' }));
 }
 
+// Met Éireann's own words, in a side panel. Loads on its own, so it still works if our forecast does not.
+const MET_LINKS = [['Galway warnings', 'warnings/today/galway'], ['Sea forecast', 'forecasts/marine-inland-lakes/sea-area-forecast'], ['Rain radar', 'latest-reports/recent-rainfall-radar'], ['Flood forecast', 'forecasts/flood-forecast'], ['Met Éireann website', '']];
+const cap = s => s && s[0].toUpperCase() + s.slice(1);
+function showMet(d, now) {
+  const w = d.warnings, live = w && w.filter(a => !(a.from > now)), top = w && (live[0] || w[0]);
+  $('metOpen').dataset.lv = !w ? '' : top ? top.level : 'none';
+  $('metLine').textContent = !w ? 'Met Éireann: cannot reach it, tap to check' : !top ? 'Met Éireann: no warnings for Galway' : `Met Éireann: ${top.sea ? 'sea warning' : 'warning'}, ${top.level}${live.length ? '' : `, from ${shortDate(top.from)}`}${w.length > 1 ? ` (${w.length} in all)` : ''}`;
+  const when = a => Number.isFinite(a.from) && Number.isFinite(a.to) ? `${shortDate(a.from)} ${clock(a.from)} to ${shortDate(a.to)} ${clock(a.to)}` : '';
+  const f = d.forecast, issued = f && Date.parse(f.issued) / 1000;
+  const close = el('button', { textContent: 'Close', onclick: () => $('met').close() });
+  $('met').replaceChildren(el('div', { className: 'top' }, el('h2', { textContent: 'Met Éireann' }), close),
+    el('h3', { textContent: 'Warnings for Galway and our sea' }),
+    ...(!w ? [el('p', { textContent: 'Cannot reach Met Éireann right now. There may be warnings. Tap Galway warnings below.' })] : !w.length ? [el('p', { textContent: `None right now. Checked ${clock(now)}.` })]
+      : w.map(a => { const n = el('div', { className: 'w' }, el('b', { textContent: `${cap(a.level)}: ${a.headline}` }), el('span', { textContent: a.text }), el('p', { className: 'soft', textContent: when(a) })); n.dataset.lv = a.level; return n; })),
+    ...(f ? [['Today', f.today], ['Tonight', f.tonight], ['Tomorrow', f.tomorrow], ['After that', f.outlook]].filter(p => p[1]).flatMap(([t, s]) => [el('h3', { textContent: t }), el('p', { textContent: s })]) : [el('p', { textContent: 'The forecast is not loading right now.' })]),
+    ...(issued ? [el('p', { className: 'soft', textContent: `Forecast for Connacht, issued ${clock(issued)}, ${date(issued)}.` })] : []),
+    el('h3', { textContent: 'Open on met.ie' }), ...MET_LINKS.map(([t, p]) => { const a = el('a', { className: 'link', href: `https://www.met.ie/${p}`, target: '_blank', rel: 'noopener' }, t, el('span', { textContent: '↗' })); return a; }),
+    el('p', { className: 'soft', textContent: 'Warnings and forecast: Met Éireann, CC BY 4.0.' }));
+}
+$('metOpen').onclick = () => $('met').showModal();
+$('met').onclick = e => { if (e.target === $('met') && e.clientX < $('met').getBoundingClientRect().left) $('met').close(); };
+
 async function live() {
   buttons(null);
   const now = Math.floor(Date.now() / 1000);
+  const met = metEireann(fetch.bind(window), now).then(d => { showMet(d, now); return d; });
   try {
     const [data, s] = await Promise.all([load(fetch.bind(window), now), fetch(STATUS_URL, { cache: 'no-store' }).then(q => q.ok ? q.json() : null).catch(() => null)]);
     if (s && s.local) data.local = s.local; // the Oranmore Bridge reading comes to us through the watcher
     data.accuracy = s ? accuracy(s.log) : null;
+    data.met = await met;
     const r = assess(data);
     if (!r.worst) throw new Error('no tides');
     if (mode) return;

@@ -1,5 +1,5 @@
 // Fetches live data and turns it into the shape core.js expects.
-import { sampler, ORANMORE_EXTRA } from './core.js?v=9';
+import { sampler, ORANMORE_EXTRA } from './core.js?v=10';
 const WX = 'https://api.open-meteo.com/v1/forecast?latitude=53.15&longitude=-9.30&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl&wind_speed_unit=kmh&timeformat=unixtime&past_days=1&forecast_days=7';
 const SEA = 'https://marine-api.open-meteo.com/v1/marine?latitude=53.15&longitude=-9.30&hourly=sea_level_height_msl,invert_barometer_height&timeformat=unixtime&past_days=1&forecast_days=7';
 const ERD = 'https://erddap.marine.ie/erddap/tabledap/';
@@ -17,12 +17,24 @@ async function erddap(fetcher, dataset, vars, filters) {
   return table.rows.map(r => Object.fromEntries(table.columnNames.map((n, i) => [n, r[i]])));
 }
 
-// Met Éireann warnings that cover County Galway (EI10).
-function galwayWarnings(list) {
-  return (Array.isArray(list) ? list : []).filter(w => {
-    const regions = [].concat(w.regions || []).map(String);
-    return regions.includes('EI10') || regions.includes('EI0') || /galway/i.test(`${w.headline} ${w.description}`);
-  }).map(w => ({ level: String(w.level || ''), headline: String(w.headline || w.type || 'Weather warning'), onset: w.onset || null, expiry: w.expiry || null }));
+// Met Éireann warnings for County Galway (EI10) and our stretch of sea, Loop Head to Slyne Head (EI818).
+// warning_IRELAND.json leaves out the sea warnings, so this reads warning_ALL.json.
+export function ourWarnings(list, now) {
+  if (!Array.isArray(list)) throw new Error('met.ie: unexpected warnings');
+  const rank = { red: 3, orange: 2, yellow: 1 }, text = h => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  return list.map(w => {
+    const regions = [].concat(w.regions || []).map(String), sea = regions.includes('EI818'), land = regions.includes('EI10') || regions.includes('EI0') || /galway/i.test(`${w.headline} ${w.description}`);
+    return { sea: sea && !land, ours: sea || land, level: String(w.level || '').toLowerCase(), headline: text(w.headline || w.type || 'Weather warning').replace(/^status \w+\s*-\s*/i, ''), text: text(w.description), from: unix(w.onset), to: unix(w.expiry) };
+  }).filter(w => w.ours && !(w.to <= now)).sort((a, b) => (rank[b.level] || 0) - (rank[a.level] || 0) || a.from - b.from);
+}
+// Each part is null if Met Éireann could not be reached, so the page never mistakes "no answer" for "no warnings".
+export async function metEireann(fetcher, now) {
+  const get = async (file, read) => { try { return read(await json(fetcher, `https://www.met.ie/Open_Data/json/${file}.json`)); } catch (e) { console.warn('met.ie', file, e.message); return null; } };
+  const [warnings, forecast] = await Promise.all([
+    get('warning_ALL', l => ourWarnings(l, now)),
+    get('Connacht', f => Object.assign({}, ...f.forecasts[0].regions)),
+  ]);
+  return { warnings, forecast };
 }
 function tidy(rows) {
   const ok = rows.filter(r => r.every(Number.isFinite));
@@ -52,7 +64,6 @@ export async function load(fetcher, now) {
     outer: erddap(fetcher, 'IrishNationalTideGaugeNetwork', ['time', 'Water_Level_OD_Malin'], ['station_id="Inishmore"', `time>=${iso(now - 3 * 3600)}`]),
     outerTide: erddap(fetcher, 'imiTidePrediction', ['time', 'Water_Level_ODM'], ['stationID="Inishmore"', `time>=${iso(now - 4 * 3600)}`, `time<=${iso(now + 3600)}`]),
     buoys: erddap(fetcher, 'IWBNetwork', ['station_id', 'time', 'AtmosphericPressure', 'WindDirection', 'Gust', 'WaveHeight'], ['station_id=~"M3|M6"', `time>=${iso(now - 5 * 3600)}`]),
-    warnings: json(fetcher, 'https://www.met.ie/Open_Data/json/warning_IRELAND.json'),
   };
   const got = {}, missing = [];
   await Promise.all(Object.entries(jobs).map(async ([k, p]) => {
@@ -61,7 +72,7 @@ export async function load(fetcher, now) {
   const wx = openMeteoWind(got.wx) || backupWind(got.wx2);
   if (!wx) throw new Error('No wind forecast available');
   const data = {
-    now, wx, missing, surge: null, gauge: null, warnings: galwayWarnings(got.warnings),
+    now, wx, missing, surge: null, gauge: null,
   };
   if (got.tide && got.tide.length) data.tide = { time: got.tide.map(r => unix(r.time)), level: got.tide.map(r => r.Water_Level_ODM) };
   else {

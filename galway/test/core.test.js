@@ -120,3 +120,17 @@ test('waves on a high tide: board the windows, once, without calling for the bar
   const offshore = scenario({ now, tideHigh: 2.5, highAt: at, storm: { at, wind: 45, gust: 85, dir: 70, pressure: 1005 } });
   assert.ok(!assess(offshore).worst.waves);
 });
+
+test('Met Éireann warnings: ours only, worst first, sea ones included, finished ones dropped', async () => {
+  const { ourWarnings, metEireann } = await import('../sources.js');
+  const now = Date.parse('2026-12-23T21:00:00Z') / 1000, w = (level, regions, headline, onset, expiry) => ({ level, regions, headline, description: '<p>Winds &amp; rain.</p>', onset, expiry });
+  const a = ourWarnings([
+    w('yellow', ['EI818'], 'Small Craft warning', '2026-12-22T16:00:00Z', '2026-12-23T23:59:00Z'),
+    w('orange', ['EI10', 'EI11'], 'Status Orange - Wind warning for Galway', '2026-12-24T00:00:00Z', '2026-12-24T09:00:00Z'),
+    w('red', ['EI805'], 'Gale elsewhere', '2026-12-23T00:00:00Z', '2026-12-24T00:00:00Z'),
+    w('red', ['EI10'], 'Finished', '2026-12-22T00:00:00Z', '2026-12-23T20:00:00Z'),
+  ], now);
+  assert.deepEqual(a.map(x => [x.level, x.sea, x.headline, x.text]), [['orange', false, 'Wind warning for Galway', 'Winds & rain.'], ['yellow', true, 'Small Craft warning', 'Winds & rain.']]);
+  const down = await metEireann(async () => { throw new Error('offline'); }, now);
+  assert.equal(down.warnings, null); // no answer must not look like no warnings
+});
