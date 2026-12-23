@@ -88,3 +88,27 @@ for (const n of ['debi', 'eleanor']) test(`${n}: the wave alarm stays on until t
   }
   assert.ok(tripped);
 });
+test('moon: matches published full and new supermoons', async () => {
+  const { nearestSyzygy } = await import('../moon.js');
+  for (const [at, name, km] of [['2026-12-24T01:28Z', 'Full moon', 356740], ['2018-01-02T02:24Z', 'Full moon', 356600]]) {
+    const t = Date.parse(at) / 1000, x = nearestSyzygy(t + 40000);
+    assert.equal(x.name, name); assert.ok(Math.abs(x.time - t) < H); assert.ok(Math.abs(x.km - km) < 500); assert.ok(x.close);
+  }
+});
+test('Oranmore gauge running high raises the next tide, but not when it only shows the river', () => {
+  const d = scenario({ now, highAt: now + H }), base = assess(d).tides[0].peak;
+  const i = d.tide.time.findIndex(t => t >= now);
+  assert.ok(assess({ ...d, local: { time: now, level: d.tide.level[i] + 1 } }).tides[0].peak > base + 0.5);
+  const low = scenario({ now, highAt: now + 6 * H });
+  assert.equal(assess({ ...low, local: { time: now, level: 1.5 } }).tides[0].peak, assess(low).tides[0].peak);
+});
+test('scores its own forecasts', async () => {
+  const { score, accuracy } = await import('../core.js');
+  const d = scenario({ now, highAt: now + 12 * H }), log = score([], assess(d), null, now);
+  assert.equal(log.length, 1);
+  const time = Array.from({ length: 30 }, (_, i) => log[0].time - 2 * H + i * 480), level = time.map(() => log[0].said + 0.1);
+  const done = score(log, { tides: [] }, { time, level }, log[0].time + 2.5 * H);
+  assert.ok(Math.abs(done[0].was - done[0].said - 0.1) < 1e-9);
+  assert.equal(accuracy(done), null);
+  assert.ok(Math.abs(accuracy([...done, ...done, ...done, ...done]).typical - 0.1) < 1e-9);
+});

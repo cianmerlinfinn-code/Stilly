@@ -2,8 +2,8 @@
 // Usage: node watch.js <state-dir>      Test message: node watch.js <state-dir> --test
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { load } from './sources.js';
-import { assess, decideAlerts, stormTide } from './core.js';
+import { load, oranmoreGauge } from './sources.js';
+import { assess, decideAlerts, score, stormTide } from './core.js';
 
 const dir = process.argv[2] || '.';
 const file = join(dir, 'status.json');
@@ -35,7 +35,10 @@ async function check() {
   const status = { ...old, checked: now, alertsOn: Boolean(topic) };
   let danger = false, failed = null;
   try {
-    const data = await load(fetch, now), result = assess(data);
+    const data = await load(fetch, now);
+    const bridge = await oranmoreGauge(fetch).catch(e => { console.warn(e.message); return null; });
+    if (bridge) data.local = bridge.last;
+    const result = assess(data);
     if (!result.worst) throw new Error('No tides could be worked out');
     const { alerts, state } = decideAlerts(result, old.state || {}, now);
     if ((old.failures || 0) >= 6) alerts.push({ title: 'Flood watch is working again', message: 'Live data is back.', priority: 2 });
@@ -46,9 +49,9 @@ async function check() {
         await send(note, community).catch(e => console.error('Neighbours not told:', e.message)); // never hold up the household's own alert
       }
     }
-    Object.assign(status, { state, ok: now, failures: 0, worst: result.worst });
+    Object.assign(status, { state, ok: now, failures: 0, worst: result.worst, local: bridge ? bridge.last : old.local, log: score(old.log, result, bridge, now) });
     danger = stormTide(result, data, now);
-    console.log(new Date(now * 1000).toISOString(), result.worst.status, `peak ${result.worst.peak.toFixed(2)} m`, `Inis Mor jump ${result.jump ? result.jump.rise.toFixed(2) + ' m' : 'unknown'}`, `${alerts.length} alert(s)`);
+    console.log(new Date(now * 1000).toISOString(), result.worst.status, `peak ${result.worst.peak.toFixed(2)} m`, `Oranmore Bridge ${bridge ? bridge.last.level.toFixed(2) + ' m' : 'down'}`, `Inis Mor jump ${result.jump ? result.jump.rise.toFixed(2) + ' m' : 'unknown'}`, `${alerts.length} alert(s)`);
   } catch (e) {
     // State is left as it was, so an alert that could not be sent is tried again next time.
     failed = e;

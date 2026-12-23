@@ -1,5 +1,5 @@
 // Fetches live data and turns it into the shape core.js expects.
-import { sampler } from './core.js?v=5';
+import { sampler, ORANMORE_EXTRA } from './core.js?v=7';
 const WX = 'https://api.open-meteo.com/v1/forecast?latitude=53.15&longitude=-9.30&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl&wind_speed_unit=kmh&timeformat=unixtime&past_days=1&forecast_days=7';
 const SEA = 'https://marine-api.open-meteo.com/v1/marine?latitude=53.15&longitude=-9.30&hourly=sea_level_height_msl,invert_barometer_height&timeformat=unixtime&past_days=1&forecast_days=7';
 const ERD = 'https://erddap.marine.ie/erddap/tabledap/';
@@ -51,6 +51,7 @@ export async function load(fetcher, now) {
     gauge: erddap(fetcher, 'IrishNationalTideGaugeNetwork', ['time', 'Water_Level_OD_Malin'], ['station_id="Galway Port"', `time>=${iso(now - 3 * 3600)}`]),
     outer: erddap(fetcher, 'IrishNationalTideGaugeNetwork', ['time', 'Water_Level_OD_Malin'], ['station_id="Inishmore"', `time>=${iso(now - 3 * 3600)}`]),
     outerTide: erddap(fetcher, 'imiTidePrediction', ['time', 'Water_Level_ODM'], ['stationID="Inishmore"', `time>=${iso(now - 4 * 3600)}`, `time<=${iso(now + 3600)}`]),
+    buoys: erddap(fetcher, 'IWBNetwork', ['station_id', 'time', 'AtmosphericPressure', 'WindDirection', 'Gust', 'WaveHeight'], ['station_id=~"M3|M6"', `time>=${iso(now - 5 * 3600)}`]),
     warnings: json(fetcher, 'https://www.met.ie/Open_Data/json/warning_IRELAND.json'),
   };
   const got = {}, missing = [];
@@ -72,6 +73,13 @@ export async function load(fetcher, now) {
   const g = (got.gauge || []).filter(r => Number.isFinite(r.Water_Level_OD_Malin) && Math.abs(r.Water_Level_OD_Malin) < 6).slice(-5);
   // Middle of the last five readings, so one bad reading cannot set off an alarm.
   if (g.length >= 3) data.gauge = { time: unix(g[g.length - 1].time), level: median(g.map(r => r.Water_Level_OD_Malin)) };
+  // Atlantic weather buoys, the ones fishermen check. Shown for information; they do not set off alerts.
+  data.buoys = ['M6', 'M3'].map(id => {
+    const r = (got.buoys || []).filter(b => b.station_id === id && Number.isFinite(b.WaveHeight)).sort((a, b) => unix(a.time) - unix(b.time)), last = r[r.length - 1];
+    if (!last) return null;
+    const back = r.find(b => unix(last.time) - unix(b.time) <= 3 * 3600);
+    return { id, time: unix(last.time), wave: last.WaveHeight, gust: last.Gust * 1.852, pressure: last.AtmosphericPressure, change: last.AtmosphericPressure - back.AtmosphericPressure };
+  }).filter(Boolean);
   // Inis Mor sits at the mouth of the bay and feels a sudden wave first.
   if (got.outer && got.outer.length && got.outerTide && got.outerTide.length) {
     const tide = sampler(got.outerTide.map(r => unix(r.time)), got.outerTide.map(r => r.Water_Level_ODM));
@@ -79,4 +87,27 @@ export async function load(fetcher, now) {
     data.outer = { time, level: got.outer.map(r => Math.abs(r.Water_Level_OD_Malin) < 6 ? r.Water_Level_OD_Malin : NaN), tide: time.map(tide) };
   }
   return data;
+}
+
+// The biggest normal tides of the next four months, grouped into runs of days.
+export async function bigTides(fetcher, now) {
+  const rows = await erddap(fetcher, 'imiTidePrediction', ['time', 'Water_Level_ODM'], ['stationID="Galway"', `time>=${iso(now)}`, `time<=${iso(now + 120 * 86400)}`, 'Water_Level_ODM>=2.5']);
+  const groups = [];
+  for (const row of rows) {
+    const t = unix(row.time), level = row.Water_Level_ODM + ORANMORE_EXTRA, g = groups[groups.length - 1];
+    if (g && t - g.to < 2 * 86400) { g.to = t; if (level > g.top) { g.top = level; g.topTime = t; } }
+    else groups.push({ from: t, to: t, top: level, topTime: t });
+  }
+  return groups;
+}
+
+// The OPW gauge at Oranmore Bridge, in metres above Malin datum. waterlevel.ie does not let web pages read it
+// directly, so the watcher fetches it and passes the latest reading to the page. Data: OPW, CC BY 4.0.
+export async function oranmoreGauge(fetcher) {
+  const r = await fetcher('https://waterlevel.ie/data/day/29015_OD.csv', { signal: AbortSignal.timeout(25000) });
+  if (!r.ok) throw new Error(`waterlevel.ie: HTTP ${r.status}`);
+  const rows = (await r.text()).trim().split('\n').slice(1).map(l => l.trim().split(',')).map(([t, v]) => [Date.parse(t.replace(' ', 'T') + 'Z') / 1000, v ? Number(v) : NaN])
+    .filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[1] > 0.5 && p[1] < 6).sort((a, b) => a[0] - b[0]);
+  if (rows.length < 3) throw new Error('waterlevel.ie: no readings');
+  return { time: rows.map(p => p[0]), level: rows.map(p => p[1]), last: { time: rows[rows.length - 1][0], level: median(rows.slice(-3).map(p => p[1])) } };
 }

@@ -62,40 +62,45 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 details p+p,details ul{margin-top:10px}
 #body{display:grid;gap:18px}
 [hidden]{display:none!important}
+.checks li{display:grid!important;grid-template-columns:24px 1fr;column-gap:12px;align-items:start}.checks li .v{grid-column:2;text-align:left!important;white-space:normal;margin:0}#feeds p,#big .scroll{margin-top:12px}
 </style>
 </head>
 <body>
 <main>
 <header><h1>Oranmore Flood Watch</h1><p class="soft" id="fresh" role="status">Getting the latest…</p></header>
 <section class="panel warn" id="replay" hidden></section>
-<section class="panel hero" id="hero"><div class="words"><p class="soft" id="when"></p><p class="verdict" id="verdict">Checking the sea…</p><p class="by" id="by" hidden></p><p class="say" id="say"></p><div class="row" id="act" hidden><button class="go" onclick="document.getElementById('plan').scrollIntoView({behavior:'smooth'})">Show me what to do</button></div><div class="row" id="tell" hidden><button id="share">Warn the neighbours</button></div></div>
+<section class="panel hero" id="hero"><div class="words"><p class="soft" id="when"></p><p class="verdict" id="verdict">Checking the sea…</p><p class="by" id="by" hidden></p><p class="say" id="say"></p><p class="soft" id="moon" style="margin-top:8px"></p><div class="row" id="act" hidden><button class="go" onclick="document.getElementById('plan').scrollIntoView({behavior:'smooth'})">Show me what to do</button></div><div class="row" id="tell" hidden><button id="share">Warn the neighbours</button></div></div>
 <div class="zig"></div><svg id="scene" viewBox="0 0 800 460" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Oranmore Castle on the shore"></svg></section>
 <section class="panel" id="plan"></section>
 <div id="body" hidden>
 <section class="panel" id="official" hidden></section>
 <section class="panel"><h2>High tides ahead</h2><div class="scroll"><table><thead><tr><th>When</th><th>Barriers</th><th>Height</th><th>Gusts, km/h</th></tr></thead><tbody id="tides"></tbody></table></div></section>
+<section class="panel" id="big" hidden></section>
 <section class="panel"><details id="more"><summary>The signs we watch</summary><p class="soft" id="mixTitle"></p><ul class="checks" id="checks"></ul>
 <h2 style="margin-top:22px">Water height, next 2 days</h2><p class="key soft"><span><i></i>Expected water</span><span><i class="t"></i>Normal tide</span></p><div id="plot"></div></details></section>
 </div>
+<section class="panel" id="feeds" hidden></section>
 <section class="panel"><h2>See it on past storms</h2><p class="soft">What the app would have said 12 hours before, using the wind and tide measured at the time.</p><div class="row" id="storms"></div></section>
 <section class="panel"><details><summary>How it works, and what it can miss</summary>
 <p>A strong storm alone does not flood Oranmore. The sea has to be pushed up at the same time as a high tide. Éowyn was a far bigger storm than Debi and pushed the sea up further, but it came at low water.</p>
 <p><b>Sudden wave (meteotsunami).</b> When a sharp front races in from the Atlantic, the air pressure jumps and the wind swings west. If the front moves at about the speed a long wave travels in that depth of water, it keeps feeding the wave, which then grows again as the bay narrows and gets shallow. In Debi and Eleanor the sea rose about a metre within the hour and then dropped away, which fits.</p>
 <p>The app looks for that kind of front in the forecast, usually a day or more ahead. It also watches the live gauge on Inis Mór, at the mouth of the bay. In both storms the sea jumped there 50 to 60 minutes before the peak in Galway. That is a last-minute check: allow for only about half an hour, or no warning at all.</p>
 <p>It will sometimes say to put up the barriers when nothing comes. In about 21 months of past weather that happened 3 times, against one real flood.</p>
+<p>Tested on 68 tides in late 2026, the plain tide table alone was typically within about 20 cm at Oranmore Bridge. In Debi the sea rose more than a metre above it, which is why the app adds surge, wind and live gauges.</p>
 <p>It covers flooding from the sea only, not rivers, drains or heavy rain. Forecasts can be wrong, so always follow Met Éireann, the council and the emergency services. In danger, call 112.</p>
 <p class="soft">Data: Marine Institute (CC BY 4.0), Open-Meteo, Met Éireann, OPW. Lettering: Almendra (OFL).</p>
 </details></section>
 </main>
 <script type="module">
-import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP } from './core.js?v=5';
-import { load } from './sources.js?v=5';
+import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=7';
+import { load, bigTides } from './sources.js?v=7';
+import { moon, nearestSyzygy } from './moon.js?v=7';
 const $ = id => document.getElementById(id), H = 3600;
 const STATUS_URL = 'https://raw.githubusercontent.com/cianmerlinfinn-code/Stilly/flood-state/status.json';
 const STORMS = {
   debi: ['Debi', '13 November 2023', 3.83, 'It flooded Oranmore and Clarinbridge.'],
-  eleanor: ['Eleanor', '2 January 2018', 3.84, 'It flooded Galway city.'],
-  feb2014: ['February 2014', '1 February 2014', 3.66, 'One of the highest tides on record at Oranmore.'],
+  eleanor: ['Eleanor', '2 January 2018', 3.84, 'It flooded Galway city, on the day of a full supermoon.'],
+  feb2014: ['February 2014', '1 February 2014', 3.66, 'A very high tide after a new supermoon.'],
   eowyn: ['Éowyn', '24 January 2025', null, 'A record storm, but the sea did not flood us because it came at low water.'],
 };
 const WORD = { ok: 'No barriers needed', watch: 'Keep an eye on it', prepare: 'Clear up outside', flood: 'Put up the barriers' };
@@ -119,6 +124,10 @@ function scene(x) {
   add('rect', { x: 0, y: 0, width: 800, height: 460, fill: sky });
   add('path', { d: 'M0 322q90-34 190-22t180-10 210 6 220-14V460H0Z', fill: dark ? '#26343a' : '#8fa39c', opacity: .7 });
   if (storm) for (let i = 0; i < 60; i++) add('line', { x1: i * 97 % 830, y1: i * 53 % 280, x2: i * 97 % 830 - 9, y2: i * 53 % 280 + 24, stroke: '#fff', 'stroke-width': 1.5, opacity: .28 });
+  // tonight's real moon: right phase, and a little bigger when it is close
+  const mo = moon(shown ? shown.now : Date.now() / 1000), R = 21 * 384400 / mo.km, mx = 262, my = 66, wax = mo.angle < 180, k = Math.cos(mo.angle * Math.PI / 180);
+  add('circle', { cx: mx, cy: my, r: R, fill: '#000', opacity: .16 });
+  add('path', { d: `M${mx} ${my - R}A${R} ${R} 0 0 ${wax ? 1 : 0} ${mx} ${my + R}A${Math.abs(k) * R} ${R} 0 0 ${(k < 0) === wax ? 1 : 0} ${mx} ${my - R}Z`, fill: '#fbf6e3', opacity: storm ? .55 : .95 });
   // Drawn from photos of Oranmore Castle seen from the drive: two square turrets with a dip between,
   // plain parapets, slit windows, the low stone wing on the left and the quay running out to the right.
   const wall = (points, fill, courses, x0, x1, y0) => {
@@ -213,31 +222,55 @@ function render(r, data, replay) {
     : miss ? `A storm is pushing the sea up on ${date(miss.nearMiss.time)}, but it misses high tide.` : `The highest tide, ${relDay(x.time, r.now, true)} about ${clock(x.time)}, stays ${compare(x.peak)}.`;
   $('act').hidden = x.rank < 2;
   $('tell').hidden = Boolean(replay) || x.rank < 2;
+  const mn = nearestSyzygy(x.rank ? x.time : r.now), title = `${mn.name}${mn.close ? ' (supermoon)' : ''}, ${date(mn.time)}`, pull = x.time - mn.time > -2 * 86400 && x.time - mn.time < 5 * 86400;
+  $('moon').textContent = pull ? `${title}: ${mn.close ? 'extra big' : 'bigger'} tides for a few days. Already counted in these heights.` : '';
   scene(x); chart(r); plan(x);
   if (location.hash === '#todo' && x.rank >= 2 && !jumped) { jumped = true; $('plan').scrollIntoView(); }
 
   $('mixTitle').textContent = `For the high tide ${relDay(x.time, r.now, true)} about ${clock(x.time)}`;
   const c = [
     ['Big tide', x.tide >= 2.2, `${m(x.tide)} (Debi 2.3 m)`],
+    ['Moon pulling bigger tides', pull, title],
     ['Sea pushed up by the storm', x.surge >= .6 || x.wave, `${Math.round(x.surge * 100)} cm (Debi 153 cm)`],
     ['Sudden wave risk', x.wave, x.wave ? 'Yes, like Debi' : 'No'],
     ['Wind blowing into the bay', onshore(x.dir) > .5 && x.gust >= 60, `${compass(x.dir)}, ${Math.round(x.gust)} km/h`],
     ['Low air pressure', x.pressure < 995, `${Math.round(x.pressure)} hPa (Debi 974)`],
   ];
-  if (!replay) c.push(['Sea at Galway Port now', Boolean(r.gauge && r.gauge.extra > .5), !r.gauge ? 'Gauge is down' : Math.abs(r.gauge.extra) < .1 ? 'Normal for the tide' : `${Math.round(Math.abs(r.gauge.extra) * 100)} cm ${r.gauge.extra > 0 ? 'above' : 'below'} normal`]);
-  if (!replay) c.push(['Sea at Inis Mór now', Boolean(r.jump && r.jump.rise >= JUMP), !r.jump ? 'Gauge is down' : r.jump.rise >= JUMP ? `Jumped ${Math.round(r.jump.rise * 100)} cm` : 'Steady']);
   $('checks').replaceChildren(...c.map(([n, on, v]) => el('li', {}, el('span', { className: on ? 'on' : 'off', textContent: on ? '▲' : '✓', ariaLabel: on ? 'Present' : 'Not present' }), el('b', { textContent: n }), el('span', { className: 'v soft', textContent: v }))));
   $('tides').replaceChildren(...r.tides.map(t => { const tr = el('tr', {}, el('td', {}, el('b', { textContent: shortDate(t.time) }), el('br'), clock(t.time)), el('td', { className: 'tag', textContent: SHORT[t.status] }), el('td', { textContent: `${t.peak.toFixed(1)} m` }), el('td', { textContent: `${Math.round(t.gust)} ${compass(t.dir).replace('north', 'N').replace('south', 'S').replace('east', 'E').replace('west', 'W')}` })); tr.dataset.status = t.status; return tr; }));
   const w = data.warnings || []; $('official').hidden = !w.length;
   if (w.length) $('official').replaceChildren(el('h2', { textContent: 'Met Éireann warnings for Galway' }), ...w.map(a => el('p', { textContent: `${a.level}: ${a.headline}` })));
-  $('replay').hidden = !replay;
+  feeds(r, data, replay);
+  $('replay').hidden = !replay; if (replay) $('big').hidden = true;
+}
+
+// Everything the app is listening to, with its latest reading.
+function feeds(r, data, replay) {
+  $('feeds').hidden = Boolean(replay); if (replay) return;
+  const at = t => ` (${clock(t)})`, diff = g => Math.abs(g.extra) < .1 ? 'Normal for the tide' : `${Math.round(Math.abs(g.extra) * 100)} cm ${g.extra > 0 ? 'above' : 'below'} normal`;
+  const lost = k => data.missing.includes(k), buoy = (id, where) => { const b = data.buoys.find(q => q.id === id); return [`Atlantic buoy ${id}, ${where}`, b && r.now - b.time < 4 * H, b ? `${m(b.wave)} waves, gusts ${Math.round(b.gust)} km/h${b.change <= -5 ? ', pressure dropping fast' : ''}${at(b.time)}` : 'No reading']; };
+  const rows = [
+    ['Oranmore Bridge gauge', r.local, r.local ? `${r.local.extra == null ? `${m(r.local.level)}, tide is low` : diff(r.local)}${at(r.local.time)}` : 'No reading'],
+    ['Galway Harbour gauge', r.gauge, r.gauge ? diff(r.gauge) + at(r.gauge.time) : 'No reading'],
+    ['Inis Mór gauge', r.jump, r.jump ? (r.jump.rise >= JUMP ? `Jumped ${Math.round(r.jump.rise * 100)} cm` : 'Steady') : 'No reading'],
+    buoy('M6', 'far out west'), buoy('M3', 'southwest'),
+    ['Galway Bay surge forecast', data.surge, data.surge ? 'Marine Institute, 3 days' : 'Down'],
+    ['Wind and pressure forecast', true, lost('wx') ? 'Backup source (ECMWF)' : 'Open-Meteo'],
+    ['Met Éireann warnings', !lost('warnings'), lost('warnings') ? 'Down' : data.warnings.length ? `${data.warnings.length} for Galway` : 'None for Galway'],
+  ];
+  const a = data.accuracy;
+  $('feeds').replaceChildren(el('h2', { textContent: 'What we are listening to' }), el('ul', { className: 'checks' }, ...rows.map(([n, ok, v]) => el('li', {}, el('span', { className: ok ? 'off' : 'on', textContent: ok ? '✓' : '✕', ariaLabel: ok ? 'Working' : 'Not working' }), el('b', { textContent: n }), el('span', { className: 'v soft', textContent: v })))),
+    el('p', { className: 'soft', textContent: a ? `Our score: over the last ${a.tides} tides, our forecast 12 hours ahead was typically within ${Math.round(a.typical * 100)} cm of the Oranmore gauge. Worst miss: ${Math.round(a.worst * 100)} cm.` : 'Our score: we check every forecast against the Oranmore gauge. The first results show here after a few tides.' }));
 }
 
 async function live() {
   buttons(null);
   const now = Math.floor(Date.now() / 1000);
   try {
-    const data = await load(fetch.bind(window), now), r = assess(data);
+    const [data, s] = await Promise.all([load(fetch.bind(window), now), fetch(STATUS_URL, { cache: 'no-store' }).then(q => q.ok ? q.json() : null).catch(() => null)]);
+    if (s && s.local) data.local = s.local; // the Oranmore Bridge reading comes to us through the watcher
+    data.accuracy = s ? accuracy(s.log) : null;
+    const r = assess(data);
     if (!r.worst) throw new Error('no tides');
     if (mode) return;
     render(r, data);
@@ -246,12 +279,16 @@ async function live() {
     if (!r.gauge) note += '. Galway Port gauge is down';
     if (data.missing.includes('surge')) note += '. Official surge forecast is down';
     $('fresh').textContent = note;
-    const s = await fetch(STATUS_URL, { cache: 'no-store' }).then(q => q.ok ? q.json() : null).catch(() => null);
-    if (mode) return;
+    bigTides(fetch.bind(window), now).then(list => {
+      if (mode || !list.length) return;
+      $('big').hidden = false;
+      $('big').replaceChildren(el('h2', { textContent: 'Biggest tides coming' }), el('p', { className: 'soft', textContent: 'The moon sets these months ahead. They do not flood on their own, but a storm on one of these days is the danger.' }),
+        el('div', { className: 'scroll' }, el('table', {}, el('tbody', {}, ...list.map(g => el('tr', {}, el('td', {}, el('b', { textContent: shortDate(g.from) === shortDate(g.to) ? shortDate(g.from) : `${shortDate(g.from)} to ${shortDate(g.to)}` })), el('td', { textContent: `up to ${m(g.top)}` })))))));
+    }).catch(e => console.warn('big tides', e.message));
     $('fresh').textContent = note + (!s || !s.alertsOn ? '. Phone alerts are not set up' : now - (s.ok || 0) > 2 * H ? `. Phone alerts have been down since ${date(s.ok)} ${clock(s.ok)}` : '. Phone alerts are on');
   } catch (e) {
     console.error(e); if (mode) return;
-    document.body.dataset.status = ''; $('body').hidden = true; $('by').hidden = $('act').hidden = $('tell').hidden = true; scene(null); plan(null); $('when').textContent = '';
+    document.body.dataset.status = ''; $('body').hidden = $('feeds').hidden = true; $('moon').textContent = ''; $('by').hidden = $('act').hidden = $('tell').hidden = true; scene(null); plan(null); $('when').textContent = '';
     $('verdict').textContent = 'Cannot check right now';
     $('say').replaceChildren('This does not mean it is safe. Look at ', el('a', { href: 'https://www.met.ie/warnings', textContent: 'met.ie warnings' }), ' and try again.');
     $('fresh').textContent = `Tried ${clock(now)}`;

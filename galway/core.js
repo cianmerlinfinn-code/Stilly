@@ -9,8 +9,9 @@ export const MARKS = {
   feb2014: 3.66,  // 1 Feb 2014
   yearly: 3.09,   // median yearly highest tide
 };
-// Oranmore Bridge peaks about 7 cm higher than the Galway Port gauge (same in Feb 2014 and in Debi).
-export const ORANMORE_EXTRA = 0.07;
+// Oranmore Bridge peaks higher than Galway Port: about 15 cm on ordinary big tides (18 of them, Nov-Dec 2026)
+// and 7 cm in Debi and Feb 2014. 12 cm sits between the two.
+export const ORANMORE_EXTRA = 0.12;
 // 3.6 takes in the four highest seas in the gauge years checked: Jan 2014, Feb 2014, Eleanor 2018, Debi 2023.
 export const LIMITS = { flood: 3.6, prepare: 3.4, watch: 3.1 };
 export const RANK = { ok: 0, watch: 1, prepare: 2, flood: 3 };
@@ -97,10 +98,21 @@ export function assess(data) {
       gauge = { time: data.gauge.time, level: data.gauge.level + ORANMORE_EXTRA, tide, extra, correction: Math.min(1.5, Math.max(0, extra - s)) };
     }
   }
+  // The gauge at Oranmore Bridge itself. At low water it only shows the river, so use it on the top half of the tide.
+  let local = null;
+  if (data.local && now - data.local.time < 1.5 * H) {
+    const tide = tideAt(data.local.time), s = modelSurge(data.local.time);
+    local = { ...data.local, tide };
+    if (tide != null && s != null && tide >= 1.5) {
+      local.extra = data.local.level - tide;
+      local.correction = Math.min(1.5, Math.max(0, local.extra - s));
+    }
+  }
+  const live = [gauge, local].filter(g => g && g.correction > 0).sort((a, b) => b.correction - a.correction)[0];
   const surgeAt = t => {
     const s = modelSurge(t);
-    if (s == null || !gauge) return s;
-    return s + gauge.correction * Math.max(0, Math.min(1, 1 - (t - gauge.time) / (6 * H)));
+    if (s == null || !live) return s;
+    return s + live.correction * Math.max(0, Math.min(1, 1 - (t - live.time) / (6 * H)));
   };
 
   const jump = recentJump(data.outer, now);
@@ -124,7 +136,7 @@ export function assess(data) {
 
   const ahead = tides.filter(x => x.peakTime > now - H);
   const worst = ahead.reduce((a, b) => !a || b.rank > a.rank || (b.rank === a.rank && b.rank === 0 && b.peak > a.peak) ? b : a, null);
-  return { now, series, tides: ahead, worst, gauge, jump, status: worst ? worst.status : null };
+  return { now, series, tides: ahead, worst, gauge, local, jump, status: worst ? worst.status : null };
 }
 
 // Does a fast Debi/Eleanor-type wind swing cross within three hours of time t?
@@ -252,4 +264,25 @@ export function decideAlerts(result, state, now) {
   }
   for (const s of old) if (!used.has(s)) kept.push(s);
   return { alerts: out, state: { ...state, tides: kept } };
+}
+
+// Marks our own homework: what we said about 12 hours ahead against what the Oranmore gauge then showed.
+// log: [{ time, said, was }]   local: { times, levels }
+export function score(log, result, localSeries, now) {
+  const out = (log || []).map(e => ({ ...e }));
+  for (const x of result.tides) {
+    const left = x.time - now;
+    if (left < 11 * H || left > 13 * H || out.some(e => Math.abs(e.time - x.time) < 3 * H)) continue;
+    out.push({ time: x.time, said: +x.peak.toFixed(2), was: null });
+  }
+  if (localSeries) for (const e of out) {
+    if (e.was != null || now - e.time < 2 * H) continue;
+    const near = localSeries.time.map((t, i) => [t, localSeries.level[i]]).filter(p => Math.abs(p[0] - e.time) <= 2 * H);
+    if (near.length >= 10) e.was = Math.max(...near.map(p => p[1]));
+  }
+  return out.filter(e => e.was != null || now - e.time < 36 * H).slice(-120);
+}
+export function accuracy(log) {
+  const d = (log || []).filter(e => e.was != null).map(e => Math.abs(e.said - e.was)).sort((a, b) => a - b);
+  return d.length < 4 ? null : { tides: d.length, typical: d[d.length >> 1], worst: d[d.length - 1] };
 }
