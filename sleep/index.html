@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stilly Sleep</title>
+<meta name="description" content="Six sleep sounds and six sleep hypnosis sessions, one tap each.">
+<meta name="theme-color" content="#0b0a0e">
+<meta name="apple-mobile-web-app-title" content="Stilly Sleep">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Same family as Stilly, but only ever dark: this one is used in bed. */
+:root{color-scheme:dark;--bg:#0b0a0e;--ink:#d9cdb4;--soft:#a2988a;--gold:#cfa962;--card:#15131a;--line:#2c2731}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+#geo{position:fixed;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;opacity:.09;color:var(--gold);pointer-events:none;z-index:-1;-webkit-mask-image:radial-gradient(circle,#000 15%,transparent 60%);mask-image:radial-gradient(circle,#000 15%,transparent 60%)}
+main{max-width:640px;margin:auto;padding:max(22px,env(safe-area-inset-top)) 14px 40px;display:grid;gap:20px}
+h1,h2,p{margin:0}h1,h2,button,summary{font-family:Marcellus,Georgia,serif;font-weight:400}
+h1{font-size:32px;letter-spacing:.1em;color:var(--gold);text-align:center}
+h2{font-size:20px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 12px}
+.six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.six button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;padding:9px 0 7px;border:1px solid transparent;border-radius:14px;background:none;color:var(--ink);font-size:14px;line-height:1.2;cursor:pointer}
+.six svg{width:36px;height:36px;fill:none;stroke:var(--gold);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.six button[aria-pressed=true]{border-color:var(--gold);background:#cfa96222}
+.say{min-height:3.1em;margin-top:12px;color:var(--soft);font-size:15px}
+.line{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.line>span{grid-column:1/-1;font-size:15px}
+.line button,#stop{min-height:46px;padding:8px 14px;border-radius:23px;border:1px solid var(--line);background:none;color:var(--ink);font-size:15px;cursor:pointer}.line button{padding:8px 2px;font-size:14px}
+.line button[aria-pressed=true]{border-color:var(--gold);background:#cfa96222}
+label{display:block;margin-top:14px;font-size:15px}input[type=range]{width:100%;height:40px;margin:0;accent-color:var(--gold)}
+#stop{width:100%;margin-top:8px;border-color:var(--gold);color:var(--gold);font-size:17px}
+#player{margin-top:12px}#player iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+a{color:var(--gold)}.small{font-size:14px;color:var(--soft)}#player .small{margin-top:8px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:18px}details p{margin-top:10px;font-size:15px}
+@media(max-width:360px){.six{gap:0}.six button{font-size:12px}}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+</style>
+</head>
+<body>
+<svg id="geo" aria-hidden="true"><defs><pattern id="fol" width="60" height="103.92" patternUnits="userSpaceOnUse"><g fill="none" stroke="currentColor"><circle r="60"/><circle cx="60" r="60"/><circle cx="30" cy="51.96" r="60"/><circle cx="-30" cy="51.96" r="60"/><circle cx="90" cy="51.96" r="60"/><circle cy="103.92" r="60"/><circle cx="60" cy="103.92" r="60"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#fol)"/></svg>
+<main>
+<h1>Stilly Sleep</h1>
+<section class="card">
+<h2>Sounds</h2>
+<div class="six" id="sounds"></div>
+<p class="say" id="soundSay" aria-live="polite">Tap one. It starts softly and fades away once you are asleep.</p>
+<div class="line" id="timers" role="group" aria-label="Fade out after"><span>Fade out after</span></div>
+<label>Volume <input type="range" id="vol" min="0" max="1" step="0.01"></label>
+<button id="stop" hidden>Stop</button>
+</section>
+<section class="card">
+<h2>Sleep hypnosis with Michael Sealey</h2>
+<div class="six" id="talks"></div>
+<p class="say" id="talkSay" aria-live="polite">Tap how you want to feel. His session opens here.</p>
+<div id="player" hidden></div>
+</section>
+<section class="card"><details><summary>What the sleep studies say</summary>
+<p><b>Quiet, and not all night.</b> In a 2026 sleep-lab trial, pink noise played through the night cut dream (REM) sleep, and more so when it was louder. So these sounds start low and fade out. If you choose All night, keep it very quiet.</p>
+<p><b>Noise colours.</b> Reviews have not found steady proof that white or pink noise improves sleep, though some people find it helps, mostly by covering other sounds. We found no sleep trial of brown noise. Pick the one you like.</p>
+<p><b>Delta beats.</b> Small studies suggest beats like these may help people drift off. They only work with headphones, one tone in each ear.</p>
+<p><b>Hypnosis.</b> In a 2018 review of 24 studies, 58% found it helped sleep, 12% were mixed and 29% found no benefit. Promising, but not proven.</p>
+<p>If bad sleep goes on for weeks, talk to your GP. The best-proven treatment is a talking therapy called CBT-I. Never use these while driving.</p>
+<p class="small">Studies: <a href="https://academic.oup.com/sleep/advance-article/doi/10.1093/sleep/zsag001/8452884">pink noise trial, 2026</a>, <a href="https://academic.oup.com/sleep/article/48/11/zsaf275/8251384">sleep sounds review, 2025</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC13130302/">music and binaural beats review</a>, <a href="https://link.springer.com/article/10.5664/jcsm.6952">hypnosis review, 2018</a>.</p>
+<p class="small">Rain by Gravity Sound (CC BY 4.0) and sea by Ganesh Mohan T (CC BY-SA 4.0), from Wikimedia Commons, softened and looped. The hypnosis sessions belong to Michael Sealey and play from <a href="https://www.youtube.com/user/MichaelSealey">his YouTube channel</a>. This app is not connected with him.</p>
+</details></section>
+</main>
+<script type="module">
+import { SOUNDS, start } from './sound.js';
+import { TALKS } from './talks.js';
+const $ = id => document.getElementById(id), KEY = 'stilly.sleep';
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private browsing */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* private browsing */ } };
+const TIMES = [[30, '30 min'], [60, '1 hour'], [90, '1½ hours'], [0, 'All night']];
+if (!TIMES.some(t => t[0] === saved.mins)) saved.mins = 30;
+if (!(saved.vol >= 0 && saved.vol <= 1)) saved.vol = .35;
+let playing = null, tapped = 0;
+
+function tile(item, onclick) {
+  const b = document.createElement('button');
+  b.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${item.icon}</svg>`; b.append(item.name);
+  b.setAttribute('aria-pressed', 'false'); b.onclick = onclick; b.dataset.id = item.id; return b;
+}
+const press = (box, id) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === String(id))));
+function ends() { return saved.mins ? `Fades out by ${new Date(playing.endsAt).toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })}.` : 'Plays all night, so keep it very quiet.'; }
+function show() {
+  press($('sounds'), playing && playing.id); $('stop').hidden = !playing;
+  if (playing) $('soundSay').textContent = `${playing.say} ${ends()}`;
+}
+function stopSound(msg = 'Stopped.') { tapped++; if (playing) { playing.stop(); playing = null; $('soundSay').textContent = msg; } show(); }
+async function playSound(s) {
+  if (playing && playing.id === s.id) return stopSound();
+  stopSound(''); stopTalk(); const mine = ++tapped;
+  $('soundSay').textContent = 'Starting…';
+  try {
+    const p = await start(s.id, { volume: saved.vol, minutes: saved.mins, ended: () => { if (playing && playing.stop === p.stop) { playing = null; $('soundSay').textContent = 'Sleep well.'; show(); } } });
+    if (mine !== tapped) return p.stop();
+    playing = Object.assign(p, { id: s.id, say: s.say }); show();
+  } catch (e) { console.error(e); if (mine === tapped) $('soundSay').textContent = 'That sound would not start. Try White, Pink or Brown: they work without internet.'; }
+}
+function stopTalk() { $('player').hidden = true; $('player').replaceChildren(); press($('talks'), null); $('talkSay').textContent = 'Tap how you want to feel. His session opens here.'; }
+function playTalk(t) {
+  if ($('talks').querySelector(`[data-id="${t.id}"]`).getAttribute('aria-pressed') === 'true') return stopTalk();
+  stopSound('Tap one. It starts softly and fades away once you are asleep.'); press($('talks'), t.id);
+  $('talkSay').textContent = t.say;
+  const f = document.createElement('iframe');
+  f.title = `Michael Sealey: ${t.title}`; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.src = `https://www.youtube-nocookie.com/embed/${t.video}?autoplay=1&rel=0&playsinline=1`;
+  const p = document.createElement('p'), a = document.createElement('a');
+  a.href = `https://www.youtube.com/watch?v=${t.video}`; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open in YouTube';
+  p.className = 'small'; p.append(a, ' if it does not play here, or to keep it going with the screen off (needs YouTube Premium).');
+  $('player').replaceChildren(f, p); $('player').hidden = false;
+}
+$('sounds').append(...SOUNDS.map(s => tile(s, () => playSound(s))));
+$('talks').append(...TALKS.map(t => tile(t, () => playTalk(t))));
+$('timers').append(...TIMES.map(([m, l]) => { const b = document.createElement('button'); b.textContent = l; b.dataset.id = m; b.onclick = () => { saved.mins = m; save(); press($('timers'), m); if (playing) { playing.setMinutes(m); show(); } }; return b; }));
+press($('timers'), saved.mins);
+$('vol').value = saved.vol; $('vol').oninput = () => { saved.vol = +$('vol').value; save(); if (playing) playing.setVolume(saved.vol); };
+$('stop').onclick = () => stopSound();
+</script>
+</body>
+</html>

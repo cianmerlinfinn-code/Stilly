@@ -8,4 +8,4 @@ Works in Chrome and Safari on phones, tablets and computers. On iPhone or Androi
 
 Sound recordings are used under their free licences; the full credits are inside the app under **My mixes & credits**.
 
-**Also here:** [Oranmore Flood Watch](galway/), sea flood warnings for Oranmore and Galway Bay.
+**Also here:** [Stilly Sleep](sleep/), sleep sounds and sleep hypnosis. [Oranmore Flood Watch](galway/), sea flood warnings for Oranmore and Galway Bay.
