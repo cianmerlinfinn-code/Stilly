@@ -76,3 +76,15 @@ test('a single bad Inis Mor reading does not trip it', () => {
   const time = Array.from({ length: 24 }, (_, i) => now - 7200 + i * 300), tide = time.map(() => 0), level = time.map((_, i) => (i === 20 ? 2 : 0));
   assert.ok(recentJump({ time, level, tide }, now).rise < JUMP);
 });
+test('dates are written out', async () => { const { date, shortDate } = await import('../core.js'); assert.equal(date(1798266000), 'Saturday 26 December'); assert.equal(shortDate(1798266000), 'Sat 26 Dec'); });
+for (const n of ['debi', 'eleanor']) test(`${n}: the wave alarm stays on until the peak and is never called off early`, () => {
+  const s = storm(n); let state = {}, tripped = false;
+  for (let t = s.peak - 6 * H; t <= s.peak; t += 240) {
+    const k = s.outer.time.filter(x => x <= t - 720).length;
+    const r = assess({ now: t, wx: s.wx, tide: s.tide, surge: null, gauge: null, outer: { time: s.outer.time.slice(0, k), level: s.outer.level.slice(0, k), tide: s.outer.tide.slice(0, k) } });
+    const d = decideAlerts(r, state, t); state = d.state;
+    if (r.tides.some(x => x.tripped)) tripped = true; else assert.ok(!tripped, 'alarm went off too soon');
+    assert.ok(!d.alerts.some(a => a.kind === 'clear'));
+  }
+  assert.ok(tripped);
+});

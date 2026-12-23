@@ -30,11 +30,12 @@ export const SWING_EXTRA = 1.0;
 // as a jump of about 0.3 m within 45 minutes. A jump this big there, in stormy weather near high tide, trips the alarm.
 export const JUMP = 0.25;
 
-// Biggest rise above the normal tide within 45 minutes, over the last hour of readings.
+// Biggest rise above the normal tide within 45 minutes, over the last 100 minutes of readings.
+// The wave takes about an hour to cross the bay, so the alarm has to stay on longer than that.
 // outer: { time, level, tide } with one normal-tide value per reading.
 export function recentJump(outer, now) {
   if (!outer) return null;
-  const raw = outer.time.map((t, i) => [t, outer.level[i] - outer.tide[i]]).filter(p => Number.isFinite(p[1]) && p[0] <= now && p[0] > now - 2.2 * 3600);
+  const raw = outer.time.map((t, i) => [t, outer.level[i] - outer.tide[i]]).filter(p => Number.isFinite(p[1]) && p[0] <= now && p[0] > now - 2.6 * 3600);
   if (raw.length < 6 || now - raw[raw.length - 1][0] > 2400) return null;
   const mid = raw.map((p, i) => { // middle of three, so a single bad reading does nothing
     const w = [raw[Math.max(0, i - 1)][1], p[1], raw[Math.min(raw.length - 1, i + 1)][1]].sort((a, b) => a - b);
@@ -42,7 +43,7 @@ export function recentJump(outer, now) {
   });
   let best = { rise: 0, time: null };
   for (const [t, v] of mid) {
-    if (t < now - 3600) continue;
+    if (t < now - 6000) continue;
     for (const [t0, v0] of mid) if (t0 < t && t - t0 <= 2760 && v - v0 > best.rise) best = { rise: v - v0, time: t };
   }
   return best;
@@ -177,6 +178,9 @@ const POINTS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest',
 export const compass = d => POINTS[Math.round(d / 45) % 8];
 export const clock = t => new Intl.DateTimeFormat('en-IE', { timeZone: 'Europe/Dublin', hour: '2-digit', minute: '2-digit', hour12: false }).format(t * 1000);
 export const day = t => new Intl.DateTimeFormat('en-IE', { timeZone: 'Europe/Dublin', weekday: 'long' }).format(t * 1000);
+// "Saturday 26 December" and "Sat 26 Dec"
+export const date = t => `${day(t)} ${new Intl.DateTimeFormat('en-IE', { timeZone: 'Europe/Dublin', day: 'numeric', month: 'long' }).format(t * 1000)}`;
+export const shortDate = t => { const [d, n, mon] = date(t).split(' '); return `${d.slice(0, 3)} ${n} ${mon.slice(0, 3)}`; };
 export const m = x => x.toFixed(1) + '\u00a0m';
 
 export function compare(level) {
@@ -188,7 +192,7 @@ export function compare(level) {
 
 function describe(x) {
   if (x.tripped) return `The sea just jumped at Inis Mór and could reach you within the hour.`;
-  const tide = `High tide ${clock(x.time)} ${day(x.time)}.`;
+  const tide = `High tide ${clock(x.time)} ${date(x.time)}.`;
   if (x.wave) return `Sudden wave risk, like Debi. ${tide}`;
   return `${tide} Sea ${compare(x.peak)}${x.ifLate > x.peak + 0.15 ? `, but could reach ${m(x.ifLate)}` : ''}.`;
 }
@@ -198,9 +202,9 @@ export function deadline(x, now) {
   const h = +clock(x.barriersBy).slice(0, 2);
   if (h >= 22 || h < 8) {
     const eve = x.barriersBy - (h < 8 ? 86400 : 0);
-    return x.barriersBy - now < 8 * H ? `before you go to bed, by ${clock(x.barriersBy)} at the latest` : `before bed on ${day(eve)}`;
+    return x.barriersBy - now < 8 * H ? `before you go to bed, by ${clock(x.barriersBy)} at the latest` : `before bed on ${date(eve)}`;
   }
-  return `by ${clock(x.barriersBy)} ${day(x.barriersBy)}`;
+  return `by ${clock(x.barriersBy)} ${date(x.barriersBy)}`;
 }
 const TITLES = [null, 'Keep an eye on it', 'Possible flood: clear up outside', 'PUT UP THE BARRIERS'];
 const advice = (x, now) => [null, 'Nothing to do yet.',
@@ -237,8 +241,10 @@ export function decideAlerts(result, state, now) {
     } else if (left > 0 && x.rank >= 2 && left <= 3 * H && !cur.final) {
       push('final');
       cur.final = true;
+    } else if (cur.tripped) {
+      // Never say the risk has dropped while a wave may still be on its way.
     } else if (left > 0 && cur.rank - x.rank >= 2 || (cur.rank > 0 && x.rank === 0 && left > 0)) {
-      if (cur.rank >= 2) out.push({ kind: 'clear', title: 'Flood risk has dropped', message: `${day(x.time)} ${clock(x.time)} high tide now looks lower: ${compare(x.peak)}. Keep an eye on it.`, priority: 3 });
+      if (cur.rank >= 2) out.push({ kind: 'clear', title: 'Flood risk has dropped', message: `${date(x.time)} ${clock(x.time)} high tide now looks lower: ${compare(x.peak)}. Keep an eye on it.`, priority: 3 });
       cur.rank = x.rank;
       cur.final = false;
     }
