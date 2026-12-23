@@ -15,7 +15,7 @@ async function send({ title, message, priority }, topic = process.env.NTFY_TOPIC
   if (!topic) { console.log('NOT SENT (no NTFY_TOPIC):', title, '|', message); return; }
   const r = await fetch('https://ntfy.sh/', {
     method: 'POST', signal: AbortSignal.timeout(20000),
-    body: JSON.stringify({ topic, title, message, priority, tags: [priority >= 4 ? 'rotating_light' : 'ocean'], ...(page ? { click: page } : {}) }),
+    body: JSON.stringify({ topic, title, message, priority, tags: [priority >= 4 ? 'rotating_light' : 'ocean'], ...(page ? { click: `${page}#todo`, actions: [{ action: 'view', label: 'Show me what to do', url: `${page}#todo` }] } : {}) }),
   });
   if (!r.ok) throw new Error(`ntfy: HTTP ${r.status}`);
 }

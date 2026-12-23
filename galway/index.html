@@ -39,6 +39,8 @@ header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;al
 .plan{list-style:none;margin:12px 0 0;padding:0;counter-reset:n}
 .plan label{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;min-height:56px;padding:8px 0;border-top:1px solid var(--line);font-size:18px;cursor:pointer}
 .plan input{width:28px;height:28px;accent-color:var(--ok);margin:0}.plan input:checked+span{text-decoration:line-through;color:var(--soft)}
+button.go{background:var(--state);color:var(--panel);border-color:var(--state);font-size:19px;min-height:56px;padding:12px 24px 10px}
+.next{border:2px solid var(--state);border-radius:3px;padding:14px;margin-top:12px}.next p+p{font-size:23px;line-height:1.3;font-weight:700;margin:2px 0 14px}
 textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:inherit;margin-top:10px}
 .checks{list-style:none;margin:12px 0 0;padding:0}
 .checks li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:baseline}
@@ -64,7 +66,7 @@ details p+p,details ul{margin-top:10px}
 <main>
 <header><h1>Oranmore Flood Watch</h1><p class="soft" id="fresh" role="status">Getting the latest…</p></header>
 <section class="panel warn" id="replay" hidden></section>
-<section class="panel hero" id="hero"><div class="words"><p class="soft" id="when"></p><p class="verdict" id="verdict">Checking the sea…</p><p class="by" id="by" hidden></p><p class="say" id="say"></p><div class="row" id="tell" hidden><button id="share">Warn the neighbours</button></div></div>
+<section class="panel hero" id="hero"><div class="words"><p class="soft" id="when"></p><p class="verdict" id="verdict">Checking the sea…</p><p class="by" id="by" hidden></p><p class="say" id="say"></p><div class="row" id="act" hidden><button class="go" onclick="document.getElementById('plan').scrollIntoView({behavior:'smooth'})">Show me what to do</button></div><div class="row" id="tell" hidden><button id="share">Warn the neighbours</button></div></div>
 <div class="zig"></div><svg id="scene" viewBox="0 0 800 460" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A Norman castle on the shore"></svg></section>
 <section class="panel" id="plan"></section>
 <div id="body" hidden>
@@ -185,7 +187,7 @@ function chart(r) {
   };
 }
 
-let shown = null, mode = null;
+let shown = null, mode = null, jumped = false;
 function render(r, data, replay) {
   shown = r; const x = r.worst;
   document.body.dataset.status = x.status; $('body').hidden = false;
@@ -199,8 +201,10 @@ function render(r, data, replay) {
     : x.wave ? 'Sudden wave risk (meteotsunami), as in Debi and Eleanor. The sea could jump a metre within the hour, close to high tide.'
     : x.rank ? `The sea should reach ${m(x.peak)}, ${compare(x.peak)}.` + (x.ifLate > x.peak + .15 ? ` It could reach ${m(x.ifLate)}.` : '')
     : miss ? `A storm is pushing the sea up on ${day(miss.nearMiss.time)}, but it misses high tide.` : `The highest tide, ${relDay(x.time, r.now, true)} about ${clock(x.time)}, stays ${compare(x.peak)}.`;
+  $('act').hidden = x.rank < 2;
   $('tell').hidden = Boolean(replay) || x.rank < 2;
   scene(x); chart(r); plan(x);
+  if (location.hash === '#todo' && x.rank >= 2 && !jumped) { jumped = true; $('plan').scrollIntoView(); }
 
   $('mixTitle').textContent = `For the high tide ${relDay(x.time, r.now, true)} about ${clock(x.time)}`;
   const c = [
@@ -236,7 +240,7 @@ async function live() {
     $('fresh').textContent = note + (!s || !s.alertsOn ? '. Phone alerts are not set up' : now - (s.ok || 0) > 2 * H ? `. Phone alerts have been down since ${day(s.ok)} ${clock(s.ok)}` : '. Phone alerts are on');
   } catch (e) {
     console.error(e); if (mode) return;
-    document.body.dataset.status = ''; $('body').hidden = true; $('by').hidden = $('tell').hidden = true; scene(null); plan(null); $('when').textContent = '';
+    document.body.dataset.status = ''; $('body').hidden = true; $('by').hidden = $('act').hidden = $('tell').hidden = true; scene(null); plan(null); $('when').textContent = '';
     $('verdict').textContent = 'Cannot check right now';
     $('say').replaceChildren('This does not mean it is safe. Look at ', el('a', { href: 'https://www.met.ie/warnings', textContent: 'met.ie warnings' }), ' and try again.');
     $('fresh').textContent = `Tried ${clock(now)}`;
@@ -262,6 +266,10 @@ function plan(x) {
     box.onchange = () => { if (mode) return; const now = store.get('ticks'), d = new Set(now && same ? now.done : ticks); box.checked ? d.add(t) : d.delete(t); store.set('ticks', { key, done: [...d] }); plan(planFor); };
     return el('li', {}, el('label', {}, box, el('span', { textContent: `${i + 1}. ${t}` })));
   }));
+  // One thing at a time: the next step, big, with a Done button.
+  const left = steps.findIndex(t => !ticks.includes(t));
+  const next = el('div', { className: 'next' }, ...(left < 0 ? [el('p', { textContent: 'All done.' }), el('p', { textContent: 'Stay upstairs and away from the shore until the tide drops.' })]
+    : [el('p', { className: 'soft', textContent: `Do this now (step ${left + 1} of ${steps.length})` }), el('p', { textContent: steps[left] }), el('button', { className: 'go', textContent: mode ? 'Done (replay only)' : 'Done, next step', disabled: Boolean(mode), onclick: () => list.querySelectorAll('input')[left].click() })]));
   const edit = el('button', { textContent: 'Change the steps', onclick: () => {
     const area = el('textarea', { rows: Math.max(6, steps.length + 2), value: steps.join('\n'), ariaLabel: 'Flood plan, one step per line' });
     $('plan').replaceChildren(el('h2', { textContent: 'Our flood plan' }), el('p', { className: 'soft', textContent: 'One step per line. Saved on this phone only.' }), area,
@@ -269,7 +277,7 @@ function plan(x) {
     area.focus();
   } });
   const inner = [list, el('div', { className: 'row' }, edit)];
-  if (x && x.rank >= 2) $('plan').replaceChildren(el('h2', { textContent: 'Our flood plan' }), ...inner);
+  if (x && x.rank >= 2) $('plan').replaceChildren(el('h2', { textContent: 'What to do' }), next, ...inner);
   else { const was = $('plan').querySelector('details'), d = el('details', { open: Boolean(was && was.open) }, el('summary', { textContent: 'Our flood plan' }), ...inner); $('plan').replaceChildren(d); }
 }
 async function replay(k) {

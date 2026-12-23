@@ -187,10 +187,10 @@ export function compare(level) {
 }
 
 function describe(x) {
-  if (x.tripped) return `The sea has just jumped at Inis Mór. A sudden wave could reach Oranmore within the hour. High tide is about ${clock(x.time)}.`;
-  const worse = x.ifLate > x.peak + 0.15 ? ` Could reach ${m(x.ifLate)}.` : '';
-  const wave = x.wave ? ' Sudden wave (meteotsunami) risk, as in Debi: water can jump a metre within the hour.' : '';
-  return `High tide about ${clock(x.time)} ${day(x.time)}. Expected ${m(x.peak)}, ${compare(x.peak)}.${worse}${wave}`;
+  if (x.tripped) return `The sea just jumped at Inis Mór and could reach you within the hour.`;
+  const tide = `High tide ${clock(x.time)} ${day(x.time)}.`;
+  if (x.wave) return `Sudden wave risk, like Debi. ${tide}`;
+  return `${tide} Sea ${compare(x.peak)}${x.ifLate > x.peak + 0.15 ? `, but could reach ${m(x.ifLate)}` : ''}.`;
 }
 // "tonight before bed" is easier to act on than "02:40".
 export function deadline(x, now) {
@@ -203,8 +203,9 @@ export function deadline(x, now) {
   return `by ${clock(x.barriersBy)} ${day(x.barriersBy)}`;
 }
 const TITLES = [null, 'Keep an eye on it', 'Possible flood: clear up outside', 'PUT UP THE BARRIERS'];
-const advice = (x, now) => [null, 'Barriers can stay down for now.', 'As a precaution, clear up outside so nothing can float into the windows, and have the barriers and tape ready.',
-  `Barriers up ${deadline(x, now)}. ${x.barriersBy - now > 4 * H ? 'First clear up outside while it is calm, so nothing can float into the windows. ' : ''}Move cars, stay away from the shore and the gates. Emergency: 112.`][x.rank];
+const advice = (x, now) => [null, 'Nothing to do yet.',
+  'Clear up outside so nothing can float into the windows. Have the barriers and tape ready.',
+  `Do it ${deadline(x, now)}.${x.barriersBy - now > 4 * H ? ' Clear up outside first.' : ''}`][x.rank];
 
 // Is a stormy high tide close enough to watch the sea minute by minute?
 export function stormTide(result, data, now) {
@@ -222,7 +223,7 @@ export function decideAlerts(result, state, now) {
     if (s) used.add(s);
     const cur = s ? { ...s, time: x.time } : { time: x.time, rank: 0, sentAt: 0, final: false };
     const push = kind => {
-      out.push({ kind, title: (x.tripped ? 'WAVE COMING: ' : kind === 'final' ? 'SOON: ' : '') + TITLES[x.rank], message: `${x.rank === 3 ? advice(x, now) + ' ' + describe(x) : describe(x) + ' ' + advice(x, now)}`, priority: [0, 3, 4, 5][x.rank] });
+      out.push({ kind, title: (x.tripped ? 'WAVE COMING: ' : kind === 'final' ? 'SOON: ' : '') + TITLES[x.rank], message: `${x.tripped ? 'Barriers up now, then get upstairs. ' + describe(x) : advice(x, now) + ' ' + describe(x)}${x.rank === 3 ? ' Emergency: 112.' : ''}`, priority: [0, 3, 4, 5][x.rank] });
       cur.sentAt = now;
       cur.rank = x.rank;
     };
