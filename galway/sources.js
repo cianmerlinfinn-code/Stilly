@@ -1,7 +1,10 @@
 // Fetches live data and turns it into the shape core.js expects.
-import { sampler, ORANMORE_EXTRA } from './core.js?v=11';
+import { sampler, ORANMORE_EXTRA } from './core.js?v=12';
 const WX = 'https://api.open-meteo.com/v1/forecast?latitude=53.15&longitude=-9.30&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl&wind_speed_unit=kmh&timeformat=unixtime&past_days=1&forecast_days=7';
 const SEA = 'https://marine-api.open-meteo.com/v1/marine?latitude=53.15&longitude=-9.30&hourly=sea_level_height_msl,invert_barometer_height&timeformat=unixtime&past_days=1&forecast_days=7';
+// The backup tide model reads low here. Over 20 high tides (Nov-Dec 2026) the Oranmore gauge came in 32 cm above it on average,
+// after wind and pressure, and 41 cm on the three biggest. It was also 27 cm under the official tide when that went down on 24 Dec 2026.
+export const BACKUP_TIDE_LOW = 0.3;
 const ERD = 'https://erddap.marine.ie/erddap/tabledap/';
 const iso = t => new Date(t * 1000).toISOString().slice(0, 19) + 'Z';
 const unix = s => Date.parse(s) / 1000;
@@ -78,7 +81,8 @@ export async function load(fetcher, now) {
   else {
     // Backup tide from a global model, with its own pressure effect taken out so it is not counted twice.
     const s = (await json(fetcher, SEA)).hourly;
-    data.tide = { time: s.time, level: s.sea_level_height_msl.map((v, i) => v - (s.invert_barometer_height[i] || 0)) };
+    data.tide = { time: s.time, level: s.sea_level_height_msl.map((v, i) => v == null ? NaN : v - (s.invert_barometer_height[i] || 0) + BACKUP_TIDE_LOW) };
+    data.backupTide = true;
   }
   if (got.surge && got.surge.length) data.surge = { time: got.surge.map(r => unix(r.time)), value: got.surge.map(r => r.sea_surface_elevation_due_to_storm_surge) };
   const g = (got.gauge || []).filter(r => Number.isFinite(r.Water_Level_OD_Malin) && Math.abs(r.Water_Level_OD_Malin) < 6).slice(-5);

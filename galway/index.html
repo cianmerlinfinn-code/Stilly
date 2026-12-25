@@ -111,9 +111,9 @@ document.getElementById('sky').addEventListener('toggle', e => { const box = doc
 </script>
 <dialog id="met" aria-label="Met Éireann"><p>Getting the latest from Met Éireann…</p></dialog>
 <script type="module">
-import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=11';
-import { load, bigTides, metEireann } from './sources.js?v=11';
-import { moon, nearestSyzygy } from './moon.js?v=11';
+import { assess, compare, compass, clock, date, day, shortDate, deadline, m, onshore, MARKS, LIMITS, JUMP, accuracy } from './core.js?v=12';
+import { load, bigTides, metEireann } from './sources.js?v=12';
+import { moon, nearestSyzygy } from './moon.js?v=12';
 const $ = id => document.getElementById(id), H = 3600;
 const STATUS_URL = 'https://raw.githubusercontent.com/cianmerlinfinn-code/Stilly/flood-state/status.json';
 const STORMS = {
@@ -324,6 +324,7 @@ async function live() {
     if (!r.jump) note += '. Inis Mór gauge is down';
     if (!r.gauge) note += '. Galway Port gauge is down';
     if (data.missing.includes('surge')) note += '. Official surge forecast is down';
+    if (data.backupTide) note += '. Tide times are from a backup, less exact';
     $('fresh').textContent = note;
     bigTides(fetch.bind(window), now).then(list => {
       if (mode || !list.length) return;

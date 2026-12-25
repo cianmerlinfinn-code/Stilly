@@ -149,3 +149,25 @@ test('Met Éireann phone alerts: only orange and red, once each, again if it get
   const none = seriousWarnings(null, a.told, now + 900); // met.ie down: stay quiet and remember
   assert.equal(none.alert, null); assert.equal(none.told.length, 1);
 });
+
+test('Marine Institute down: the backup tide is lifted to match the Oranmore gauge, and the page is told', async () => {
+  const { load, BACKUP_TIDE_LOW } = await import('../sources.js');
+  const time = Array.from({ length: 48 }, (_, i) => now + i * H), fill = v => time.map(() => v);
+  const fetcher = async url => {
+    if (url.includes('erddap')) throw new Error('fetch failed');
+    const hourly = url.includes('marine-api') ? { time, sea_level_height_msl: [...fill(2).slice(1), null], invert_barometer_height: fill(0.1) }
+      : { time, wind_speed_10m: fill(20), wind_gusts_10m: fill(30), wind_direction_10m: fill(250), pressure_msl: fill(1003) };
+    return { ok: true, json: async () => ({ hourly }) };
+  };
+  const d = await load(fetcher, now);
+  assert.ok(d.backupTide);
+  assert.ok(Math.abs(d.tide.level[0] - (1.9 + BACKUP_TIDE_LOW)) < 1e-9);
+  assert.ok(Number.isNaN(d.tide.level[47])); // a gap is a gap, not low water
+});
+test('Marine Institute down: told once after 3 hours, once when back, nothing for a short blip', async () => {
+  const { outage } = await import('../core.js');
+  const down = ['tide', 'outer', 'gauge'], sent = []; let state;
+  const at = (h, missing) => { const o = outage(state, missing, now + h * H); state = o.state; if (o.alert) sent.push([h, o.alert.priority]); };
+  at(0, down); at(1, down); at(2, []); at(3, down); at(5, down); at(6, down); at(7, down); at(20, down); at(21, ['surge']); at(22, []);
+  assert.deepEqual(sent, [[6, 3], [21, 2]]);
+});

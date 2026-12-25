@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { load, metEireann, oranmoreGauge } from './sources.js';
-import { assess, decideAlerts, score, seriousWarnings, stormTide } from './core.js';
+import { assess, decideAlerts, outage, score, seriousWarnings, stormTide } from './core.js';
 
 const dir = process.argv[2] || '.';
 const file = join(dir, 'status.json');
@@ -74,6 +74,12 @@ async function check() {
     }
     Object.assign(status, { state, ok: now, failures: 0, worst: result.worst, local: bridge ? bridge.last : old.local, log: score(old.log, result, bridge, now) });
     danger = stormTide(result, data, now);
+    // Phone only. Kept apart, so trouble sending this never holds up a flood alert.
+    try {
+      const o = outage(old.outage, data.missing, now);
+      if (o.alert) await send({ ...o.alert, open: '', label: 'Open the app' });
+      status.outage = o.state;
+    } catch (e) { console.error('Outage note not sent, will try again:', e.message); }
     console.log(new Date(now * 1000).toISOString(), result.worst.status, `peak ${result.worst.peak.toFixed(2)} m`, `Oranmore Bridge ${bridge ? bridge.last.level.toFixed(2) + ' m' : 'down'}`, `Inis Mor jump ${result.jump ? result.jump.rise.toFixed(2) + ' m' : 'unknown'}`, `${alerts.length} alert(s)`);
   } catch (e) {
     // State is left as it was, so an alert that could not be sent is tried again next time.
