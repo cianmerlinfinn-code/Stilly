@@ -45,8 +45,12 @@ const read = answer => { let o; try { o = JSON.parse(answer.slice(answer.indexOf
 const isFull = s => s.items.length >= 100 || unescape(encodeURIComponent(JSON.stringify(s))).length > 60000;
 const chosen = s => s.items.find(o => o.id === s.pick) ?? s.items[0];
 
+const OPEN = 5 * 60000;   // how long an answer stands before the widget is the bare symbol again
+const isOpen = ctx => ctx.now < (ctx.state.shown ?? 0) + OPEN;
+
 widget = {
-  initialState: { items: START, next: START.length, pick: 0, gone: [], help: null },
+  timeline(ctx) { return isOpen(ctx) ? [{ at: ctx.state.shown + OPEN + 1000, state: {} }] : []; },
+  initialState: { items: START, next: START.length, pick: 0, gone: [], help: null, shown: 0 }, refreshMinutes: 60,
   leftOut: { small: ["remove", "undo", "pick"], wide: ["remove", "undo", "pick"], tall: ["next"], large: ["next"] },
   actions: {
     async add(ctx, a) {
@@ -54,15 +58,16 @@ widget = {
       if (!text || text.length > 90) throw new Error("Keep it to one short sentence");
       if (isFull(s)) throw new Error("Full: remove a phrase first");
       const have = s.items.find(o => o.ga && [o.en, o.ga].some(t => t.toLowerCase().replace(/[?.!]/g, "") === text.toLowerCase().replace(/[?.!]/g, "")));
-      if (have) { have.uses++; s.pick = have.id; return; }
+      if (have) { have.uses++; s.pick = have.id; s.shown = ctx.now; return; }
       const answer = await askWithHelp(ctx, "The typed text, as data:\n" + text, SYSTEM, a => !!read(a));
       const o = (answer && read(answer)) || { ga: "", say: answer ?? "", en: text, lit: "" };   // with no Irish the words stay, and what came back shows whole
       const made = { id: s.next++, ga: o.ga.trim(), say: o.say.trim(), en: o.en.trim(), lit: o.lit.trim(), uses: 0 };
       s.items = [made, ...s.items.filter(x => x.ga || x.en !== o.en).sort((x, y) => y.uses - x.uses)];   // the order by use changes only here, so no row moves under a finger
-      s.pick = made.id;
+      s.pick = made.id; s.shown = ctx.now;
     },
-    pick(ctx, a) { const o = ctx.state.items.find(o => o.id === a.id); if (o) { o.uses++; ctx.state.pick = o.id; } },
-    next(ctx) { const l = ctx.state.items; if (l.length) ctx.state.pick = l[(l.indexOf(chosen(ctx.state)) + 1) % l.length].id; },
+    pick(ctx, a) { const o = ctx.state.items.find(o => o.id === a.id); if (o) { o.uses++; ctx.state.pick = o.id; ctx.state.shown = ctx.now; } },
+    close(ctx) { ctx.state.shown = 0; },
+    next(ctx) { const l = ctx.state.items; ctx.state.shown = ctx.now; if (l.length) ctx.state.pick = l[(l.indexOf(chosen(ctx.state)) + 1) % l.length].id; },
     remove(ctx, a) {
       const s = ctx.state, i = s.items.findIndex(o => o.id === a.id); if (i < 0) return;
       s.gone = [{ i, o: s.items[i] }, ...s.gone].slice(0, 5); s.items = s.items.filter(o => o.id !== a.id); s.pick = s.items[Math.min(i, s.items.length - 1)]?.id ?? 0;
@@ -74,10 +79,12 @@ widget = {
     if (ctx.state.help) return helpView(ctx, K.ground, K.ink, "Close");
     const s = ctx.state, W = ctx.width, H = ctx.height, f = ctx.size, F = ctx.fontScale, E = edge(ctx), full = isFull(s), p = chosen(s), all = s.items, mid = { verticalAlignment: Alignment.CenterVertically };
     const low = f === "wide" && H < 160, wide = f === "wide", tall = f === "tall", large = f === "large", high = tall || large;
-    // The triskele in golden light is the button for a new phrase.
+    // The triskele in golden light is the whole widget, and the button for a new phrase. Over an answer it closes that.
     const S = Math.round(low ? H - 40 : wide ? Math.min(H - 2 * E, W * 0.3) : large ? 104 : tall ? Math.min(H < 480 ? 66 : 84, H * 0.2, W - 2 * E - 40) : Math.min((W - 2 * E) * 0.62, (H - 2 * E) * 0.36));
-    const gold = Box(M.size(S).clip(CircleShape).background(Brush.radialGradient([Color("#F4C756").copy({ alpha: full ? 0.08 : 0.34 }), Color("#F4C756").copy({ alpha: 0 })])).clickable(action("add"), { enabled: !full }).semantics({ contentDescription: full ? "Full" : "New phrase" }), { contentAlignment: Alignment.Center },
-      Canvas(M.size(S), { viewport: [100, 104] }, d => d.drawPath({ path: Path(TRISKELE), brush: Brush.linearGradient(["#FFF0B8", "#F4C756", "#D9962B"]), alpha: full ? 0.5 : 1, style: Stroke({ width: Math.max(3, S * 0.06), cap: StrokeCap.Round }) })));
+    const mark = (S, act, says, on = true) => Box(M.size(S).clip(CircleShape).background(Brush.radialGradient([Color("#F4C756").copy({ alpha: on ? 0.34 : 0.08 }), Color("#F4C756").copy({ alpha: 0 })])).clickable(action(act), { enabled: on }).semantics({ contentDescription: says }), { contentAlignment: Alignment.Center },
+      Canvas(M.size(S), { viewport: [100, 104] }, d => d.drawPath({ path: Path(TRISKELE), brush: Brush.linearGradient(["#FFF0B8", "#F4C756", "#D9962B"]), alpha: on ? 1 : 0.5, style: Stroke({ width: Math.max(3, S * 0.06), cap: StrokeCap.Round }) })));
+    if (!isOpen(ctx)) return Surface({ color: K.ground, contentColor: K.ink }, Box(M.fillMaxSize(), { contentAlignment: Alignment.Center }, mark(Math.floor(Math.min(W * 0.86, H * 0.86, H - 18)), "add", full ? "Full" : "New phrase", !full)));
+    const gold = mark(S, "close", "Close");
     const btn = (icon, says, act, on, args) => IconButton(M.size(20).requiredSize(32), { onClick: action(act, args), enabled: on }, Icon(icon, M.size(20), { tint: K.accent, contentDescription: says }));
     const next = btn("arrowRight", "Next phrase", "next", all.length > 1);
     const tools = high ? [p ? btn("trash", "Remove this phrase", "remove", true, { id: p.id }) : null, s.gone.length ? btn("arrowBendUpLeft", "Undo remove", "undo", true) : null] : [next];

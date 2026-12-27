@@ -8,3 +8,5 @@ Origin: 2026-12-27, a spoken idea: a simple Irish translator you talk to, in spo
 These are copies of the source. The live versions are the artifacts.
 
 Change, 2026-12-27: smaller, with a golden triskele as the button for a new phrase.
+
+Change, 2026-12-27: only the triskele shows, like an app symbol. Tap it to say something; the answer closes by a tap or after 5 minutes.

@@ -2,12 +2,12 @@
  "harness": "2.0",
  "platform": "android",
  "name": "Gaeilge",
- "prompt": "I want my own little Irish translator called Gaeilge: I say something into it and get a translation in a spoken Connemara style. Put it on my home screen, with the words that I use a lot. Change: Make it smaller, and just give it a triskel symbol or some nice kind of Gaelic symbol in golden light.",
+ "prompt": "I want my own little Irish translator called Gaeilge: I say something into it and get a translation in a spoken Connemara style. Put it on my home screen, with the words that I use a lot. Change: Make it smaller, and just give it a triskel symbol or some nice kind of Gaelic symbol in golden light. Change: Make it just the triskele symbol, like an app symbol that I can click on my phone.",
  "look": {
   "level": 3,
   "style": "Golden triskele",
   "manner": true,
-  "idea": "A golden triskele over one Irish phrase",
+  "idea": "Only the golden triskele, until it answers",
   "hero": "The Irish phrase, Bold, under the triskele",
   "archetype": "picture",
   "palette": "deep green ground, golden light",
@@ -15,7 +15,13 @@
  },
  "hosts": [],
  "connector": null,
- "updates": [],
+ "updates": [
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 5
+  }
+ ],
  "input": {
   "action": "add",
   "hint": "Say it in English or Irish",
