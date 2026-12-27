@@ -12,3 +12,5 @@ Change, 2026-12-27: smaller, with a golden triskele as the button for a new phra
 Change, 2026-12-27: only the triskele shows, like an app symbol. Tap it to say something; the answer closes by a tap or after 5 minutes.
 
 Added, 2026-12-27: `index.html`, the icons and the manifest are a home screen icon, the triskele with no background, that opens the translator page. A widget cannot do this: it always has a ground, and it cannot open claude.ai.
+
+Change, 2026-12-27: the page gives the expression, not a direct translation: one main casual way, read aloud, and two others underneath.
