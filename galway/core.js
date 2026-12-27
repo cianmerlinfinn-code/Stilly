@@ -306,3 +306,14 @@ export function seriousWarnings(list, told, now) {
   const top = fresh.some(w => w.level === 'red') ? 'Red' : 'Orange', day = t => Number.isFinite(t) ? ` From ${shortDate(t)} ${clock(t)}.` : '';
   return { told: kept, alert: fresh.length ? { title: `Met Éireann: ${top} warning`, priority: top === 'Red' ? 5 : 4, message: `${fresh.map(w => `${w.headline}.${day(w.from)}`).join(' ')} Our own flood alarm is separate: it will tell you if you need the barriers.` } : null };
 }
+
+// The Marine Institute supplies the official tide and the Inis Mor gauge. Without it the forecast runs on a backup and the
+// sudden wave alarm cannot work, so say so once after 3 hours, and once when it is back. state: { since, told } or null
+export function outage(state, missing, now) {
+  if (!missing.includes('tide') || !missing.includes('outer')) {
+    return { state: null, alert: state && state.told ? { title: 'Flood watch is fully working again', message: 'The Marine Institute is back. The sudden wave alarm is on.', priority: 2 } : null };
+  }
+  const s = state || { since: now, told: false };
+  if (s.told || now - s.since < 3 * H) return { state: s, alert: null };
+  return { state: { ...s, told: true }, alert: { title: 'Flood watch: wave alarm is off', message: `The Marine Institute has been down since ${clock(s.since)} ${date(s.since)}. We still check tide and wind with a backup, but cannot see a sudden wave coming. In a storm, check met.ie too.`, priority: 3 } };
+}

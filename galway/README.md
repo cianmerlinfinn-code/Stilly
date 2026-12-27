@@ -35,6 +35,8 @@ Expected water = tide + surge, in metres above Malin datum at Oranmore Bridge. S
 
 "Possible" allows for the storm arriving up to 3 hours early or late. More than 3 days out, nothing goes above "Keep an eye on it".
 
+**If the Marine Institute is down:** the tide comes from a backup model, lifted 30 cm because it reads that much low against the Oranmore gauge (20 high tides, Nov to Dec 2026). The Inis Mór tripwire cannot work, so after 3 hours the phone gets one note saying so, and another when it is back.
+
 **Sudden wave (meteotsunami) risk:** gusts of 65 km/h or more, the wind swinging round to the west and pressure falling to 992 hPa or less, all near high tide. That adds 1 m to what is possible.
 
 **Inis Mór tripwire:** the sea there rises 25 cm or more above the normal tide within 45 minutes, in stormy weather, close to a decent high tide. Around a stormy high tide the watcher stays on and checks every 4 minutes.
