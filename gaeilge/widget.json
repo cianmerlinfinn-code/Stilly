@@ -1,0 +1,4 @@
+{"harness": "2.0", "platform": "android", "name": "Gaeilge", "prompt": "I want my own little Irish translator called Gaeilge: I say something into it and get a translation in a spoken Connemara style. Put it on my home screen, with the words that I use a lot.",
+"look": {"level": 3, "style": "Phrase tags", "move": "tag", "idea": "One Irish phrase to say, the rest ranked by use", "hero": "The Irish phrase, Bold", "archetype": "headline", "palette": "stone ground, deep green accent", "type": "default, phrase Bold"},
+"hosts": [], "connector": null, "updates": [],
+"input": {"action": "add", "hint": "Say it in English or Irish", "sample": "See you tomorrow"}}
