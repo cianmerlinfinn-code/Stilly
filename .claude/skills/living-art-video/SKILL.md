@@ -30,6 +30,8 @@ Flat art becomes a living scene. The picture stays the picture; only what is alr
 4. **Lip sync from the vocal stem**, never the full mix. Transcribe with two speech models, line both up to one agreed lyric (`scripts/align.py`), then test the word starts against the sound: the match should peak at zero offset. Turn words into mouth shapes with a pronouncing dictionary, scale by vocal loudness, and close fully on m, b and p.
 5. **Alphabet** (`scripts/alphabet.py`): sweep a flat nib along simple strokes, then roughen the edges and add the engraved lines. Change nib, widths and strokes to suit the art in hand.
 6. **Fast vocals:** about 20 letters per card on one line, broken at commas, each word landing with the voice.
+   Hold the last word of every line about 0.4 seconds before the next line comes in; bring words in a touch early to make room. Measure this for every line, because stills miss it. Never strand one word or a joining word at a break.
+   Get the owner to confirm unsure words before the long render; dialect and Irish words are the ones speech models miss.
 
 ## Checks before sending
 - Compare frame zero with the original photo.
