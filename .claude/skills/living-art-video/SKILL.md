@@ -17,7 +17,7 @@ Flat art becomes a living scene. The picture stays the picture; only what is alr
 - **The main ornament plays the music**, from the first sound: swelling with the pads, pulsing on the beat. Find the beat from the track and check the movement peaks just after it.
 - **Use the intro.** Title, then name, burn into the paper like wet ink sinking in, finishing just before the first sung word.
 - **Faces stay subtle.** Small mouth. Relaxed, uneven blinking. A slight sway and glance. Still when nobody is singing.
-- **Steady frame.** Show the whole piece. No zooms, no cuts, no filters.
+- **Steady frame.** Show the whole piece. No zooms, no cuts, no filters. Offer a full-screen cut too, where the piece fills the frame: warp it gently along its own edges so nothing is cropped and only its tears show the table.
 - Offer three versions that differ in one clear way each, and say which is which in a line.
 
 ## Method
