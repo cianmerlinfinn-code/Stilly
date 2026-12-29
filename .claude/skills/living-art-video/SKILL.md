@@ -15,15 +15,16 @@ Flat art becomes a living scene. The picture stays the picture; only what is alr
 - **Name and title hide in plain sight**, reworked into something already there (a signature, a small label), same pen, same spot, same size.
 - **Lyrics stay thick, always.** One weight and one size from first line to last; never squeeze a long line thinner, split it. Start every line at the far left, over blank paper, where it reads best.
 - **The main ornament plays the music**, from the first sound: swelling with the pads, pulsing on the beat. Find the beat from the track and check the movement peaks just after it.
-- **Use the intro.** Title, then name, burn into the paper like wet ink sinking in, finishing just before the first sung word.
+- **Use the intro.** Name first, at the top of the blank space, then title, album and release date, burn into the paper like wet ink sinking in, finishing just before the first sung word.
 - **Faces stay subtle.** Small mouth. Relaxed, uneven blinking. A slight sway and glance. Still when nobody is singing.
-- **Steady frame.** Show the whole piece. No zooms, no cuts, no filters. Offer a full-screen cut too, where the piece fills the frame: warp it gently along its own edges so nothing is cropped and only its tears show the table.
+- **Steady frame.** Show the whole piece. No zooms, no cuts, no filters. Jet black behind the piece, cropped in tight with its real edges showing, was the owner's own pick over the table it was photographed on. Offer a full-screen cut too, where the piece fills the frame: warp it gently along its own edges so nothing is cropped and only its tears show the table.
 - Offer three versions that differ in one clear way each, and say which is which in a line.
 
 ## Method
 1. **Split paper from ink.** Paper plate `P` (inpaint the ink out, keep the creases) and ink density `D = -log(photo / P)`. Any frame is `P * exp(-moved D)`, so the paper cannot swim.
 2. **Split the ink again** by colour ratio and region, so each script, knot, heading and number is its own layer. Fill what was hidden behind anything that will move away by carrying in neighbouring rows of the same script.
 3. **Give every piece its own orbit.** Label connected pieces; each gets its own size, speed and phase of drift, tilt and ink strength.
+   - Lift the main ornament off as its own clean layer: trace its lines by hand, snap them to the ink, hand its shading over from the paper, and fade the script a little where it passes over. Colour splitting alone drags bits of script along with it.
    - Rings and spirals turn by themselves. Keep the turning disc inside the ring, or its edge gets nicked.
    - Columns of script roll sideways on belts: neighbours in opposite directions, wrapping inside their own ends.
    - Cloth and hair: keep the soft shading still and move only the fine engraved lines, along the strands for hair and across the folds for cloth, using two crossfaded copies.
