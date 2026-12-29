@@ -33,6 +33,8 @@ Flat art becomes a living scene. The picture stays the picture; only what is alr
 - Look at close-ups of the mouth on open, round and closed sounds, and of a blink half way.
 - Measure the change between frames region by region: still paper should show only grain, with no single-frame jumps.
 - Watch for clipped letters at layer edges.
+- Count the pieces before joining them. Four renders at once is the limit; more runs out of memory and pieces go missing without any warning.
+- Look at the last ten seconds. Letters returning to their old place can end up printed twice.
 - Check length, sound and sync on the finished file, not only on stills.
 - List any lyric the speech models disagreed on, and ask about those together.
 
