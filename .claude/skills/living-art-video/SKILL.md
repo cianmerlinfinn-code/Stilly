@@ -13,6 +13,9 @@ Flat art becomes a living scene. The picture stays the picture; only what is alr
 - **Everything moves separately, each at its own pace**, in different directions. That matrix of small motions is what makes it hypnotic. One shared wobble looks cheap.
 - **Lyrics are told by the art's own lettering.** Draw a full alphabet in the hand of the biggest lettering in the picture, rugged and worn, and let one existing line of text become the lyrics. Leave the lines around it, and the script behind it, in place.
 - **Name and title hide in plain sight**, reworked into something already there (a signature, a small label), same pen, same spot, same size.
+- **Lyrics stay thick, always.** One weight and one size from first line to last; never squeeze a long line thinner, split it. Start every line at the far left, over blank paper, where it reads best.
+- **The main ornament plays the music**, from the first sound: swelling with the pads, pulsing on the beat. Find the beat from the track and check the movement peaks just after it.
+- **Use the intro.** Title, then name, burn into the paper like wet ink sinking in, finishing just before the first sung word.
 - **Faces stay subtle.** Small mouth. Relaxed, uneven blinking. A slight sway and glance. Still when nobody is singing.
 - **Steady frame.** Show the whole piece. No zooms, no cuts, no filters.
 - Offer three versions that differ in one clear way each, and say which is which in a line.
